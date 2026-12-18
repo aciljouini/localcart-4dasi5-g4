@@ -9,10 +9,10 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>tn.esprit</groupId>
-	<artifactId>payment-service</artifactId>
+	<artifactId>custom-order-service</artifactId>
+	<name>custom-order-service</name>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>payment-service</name>
-	<description>payment-service</description>
+	<description>custom-order-service</description>
 	<url/>
 	<licenses>
 		<license/>
