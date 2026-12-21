@@ -11,6 +11,7 @@ import tn.esprit.catalogservice.dto.ProductRequest;
 import tn.esprit.catalogservice.dto.StockCheckResponse;
 import tn.esprit.catalogservice.exception.ConflictException;
 import tn.esprit.catalogservice.exception.NotFoundException;
+import tn.esprit.catalogservice.messaging.CatalogEventPublisher;
 import tn.esprit.catalogservice.model.Product;
 import tn.esprit.catalogservice.repository.ProductRepository;
 
@@ -24,13 +25,16 @@ public class ProductService {
     private final ProductRepository repository;
     private final MongoTemplate mongoTemplate;
     private final CategoryService categoryService;
+    private final CatalogEventPublisher publisher;
 
     public ProductService(ProductRepository repository,
                           MongoTemplate mongoTemplate,
-                          CategoryService categoryService) {
+                          CategoryService categoryService,
+                          CatalogEventPublisher publisher) {
         this.repository = repository;
         this.mongoTemplate = mongoTemplate;
         this.categoryService = categoryService;
+        this.publisher = publisher;
     }
 
     public Page<Product> list(String categoryId, Double minPrice, Double maxPrice, Pageable pageable) {
@@ -60,25 +64,30 @@ public class ProductService {
         p.setSellerId(req.sellerId());
         apply(p, req);
         p.setActive(true);
-        return repository.save(p);
+        Product saved = repository.save(p);
+        publisher.publishProductCreated(saved, categoryService.findName(saved.getCategoryId()));   // ASYNC
+        return saved;
     }
 
     public Product update(String id, ProductRequest req) {
         Product p = getById(id);
         checkCategory(req.categoryId());
         apply(p, req);
-        return repository.save(p);
+        Product saved = repository.save(p);
+        publisher.publishProductUpdated(saved, categoryService.findName(saved.getCategoryId()));   // ASYNC
+        return saved;
     }
 
-    /** DELETE = désactivation (active = false) */
+    /** DELETE = désactivation (active = false) -> ProductUpdated avec active=false */
     public void deactivate(String id) {
         Product p = getById(id);
         p.setActive(false);
-        repository.save(p);
+        Product saved = repository.save(p);
+        publisher.publishProductUpdated(saved, categoryService.findName(saved.getCategoryId()));   // ASYNC
     }
 
-    /** Utilisé par Commandes (OpenFeign) */
-    public StockCheckResponse checkStock(String id, int quantity) {
+    /** SYNCHRONE : appelé par MS3 Commandes via POST /products/{id}/stock/check */
+    public StockCheckResponse checkPriceAndStock(String id, int quantity) {
         Product p = getById(id);
         if (p.getStock() < quantity) {
             throw new ConflictException("Stock insuffisant (disponible: " + p.getStock() + ")");

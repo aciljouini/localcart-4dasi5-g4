@@ -52,9 +52,10 @@ public class ProductController {
         service.deactivate(id);
     }
 
+    /** SYNCHRONE : appelé par MS3 Commandes pour vérifier le prix et le stock */
     @PostMapping("/{id}/stock/check")
     public StockCheckResponse checkStock(@PathVariable String id,
                                          @Valid @RequestBody StockCheckRequest req) {
-        return service.checkStock(id, req.quantity());
+        return service.checkPriceAndStock(id, req.quantity());
     }
 }

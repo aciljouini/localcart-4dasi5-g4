@@ -38,4 +38,9 @@ public class CategoryService {
     public boolean exists(String id) {
         return repository.existsById(id);
     }
+
+    /** Nom de la catégorie, envoyé dans ProductCreated / ProductUpdated. */
+    public String findName(String id) {
+        return repository.findById(id).map(Category::getName).orElse(id);
+    }
 }
