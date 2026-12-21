@@ -1,0 +1,104 @@
+package tn.esprit.catalogservice.service;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Service;
+import tn.esprit.catalogservice.dto.ProductRequest;
+import tn.esprit.catalogservice.dto.StockCheckResponse;
+import tn.esprit.catalogservice.exception.ConflictException;
+import tn.esprit.catalogservice.exception.NotFoundException;
+import tn.esprit.catalogservice.model.Product;
+import tn.esprit.catalogservice.repository.ProductRepository;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+@Service
+public class ProductService {
+
+    private final ProductRepository repository;
+    private final MongoTemplate mongoTemplate;
+    private final CategoryService categoryService;
+
+    public ProductService(ProductRepository repository,
+                          MongoTemplate mongoTemplate,
+                          CategoryService categoryService) {
+        this.repository = repository;
+        this.mongoTemplate = mongoTemplate;
+        this.categoryService = categoryService;
+    }
+
+    public Page<Product> list(String categoryId, Double minPrice, Double maxPrice, Pageable pageable) {
+        List<Criteria> filters = new ArrayList<>();
+        filters.add(Criteria.where("active").is(true));
+        if (categoryId != null && !categoryId.isBlank()) {
+            filters.add(Criteria.where("categoryId").is(categoryId));
+        }
+        if (minPrice != null) filters.add(Criteria.where("price").gte(minPrice));
+        if (maxPrice != null) filters.add(Criteria.where("price").lte(maxPrice));
+
+        Query query = new Query(new Criteria().andOperator(filters.toArray(new Criteria[0])));
+        long total = mongoTemplate.count(query, Product.class);
+        List<Product> content = mongoTemplate.find(query.with(pageable), Product.class);
+        return new PageImpl<>(content, pageable, total);
+    }
+
+    public Product getById(String id) {
+        return repository.findById(id)
+                .filter(Product::isActive)
+                .orElseThrow(() -> new NotFoundException("Produit introuvable: " + id));
+    }
+
+    public Product create(ProductRequest req) {
+        checkCategory(req.categoryId());
+        Product p = new Product();
+        p.setSellerId(req.sellerId());
+        apply(p, req);
+        p.setActive(true);
+        return repository.save(p);
+    }
+
+    public Product update(String id, ProductRequest req) {
+        Product p = getById(id);
+        checkCategory(req.categoryId());
+        apply(p, req);
+        return repository.save(p);
+    }
+
+    /** DELETE = désactivation (active = false) */
+    public void deactivate(String id) {
+        Product p = getById(id);
+        p.setActive(false);
+        repository.save(p);
+    }
+
+    /** Utilisé par Commandes (OpenFeign) */
+    public StockCheckResponse checkStock(String id, int quantity) {
+        Product p = getById(id);
+        if (p.getStock() < quantity) {
+            throw new ConflictException("Stock insuffisant (disponible: " + p.getStock() + ")");
+        }
+        return new StockCheckResponse(p.getPrice(), true);
+    }
+
+    private void checkCategory(String categoryId) {
+        if (!categoryService.exists(categoryId)) {
+            throw new IllegalArgumentException("Catégorie inconnue: " + categoryId);
+        }
+    }
+
+    private void apply(Product p, ProductRequest req) {
+        p.setName(req.name());
+        p.setDescription(req.description());
+        p.setPrice(req.price());
+        p.setCategoryId(req.categoryId());
+        p.setAttributes(req.attributes() != null ? req.attributes() : new HashMap<>());
+        p.setImageUrls(req.imageUrls() != null ? req.imageUrls() : new ArrayList<>());
+        p.setStock(req.stock());
+    }
+}
