@@ -15,17 +15,34 @@ public class ApiGatewayApplication {
 		SpringApplication.run(ApiGatewayApplication.class, args);
 	}
 
-	/*
-	TO USE EACH ROUTE AFTER CRUD
 	@Bean
 	public RouteLocator gatewayRoutes(RouteLocatorBuilder builder) {
 		return builder.routes()
-				.route("Candidat", r -> r.path("/api/candidates/**")
-						.uri("lb://candidat-service"))
-				.route("Job", r -> r.path("/api/jobs/**")
-						.uri("lb://job-service"))
+				// MS6 - review-service (order -1: must match before catalog-service's /products/**)
+				.route("review-service", r -> r.order(-1)
+						.path("/reviews/**", "/products/*/reviews", "/products/*/rating")
+						.uri("lb://review-service"))
+				// MS1 - user-service
+				.route("user-service", r -> r.path("/api/posts/**", "/api/users/**")
+						.uri("lb://user-service"))
+				// MS2 - catalog-service
+				.route("catalog-service", r -> r.path("/products/**", "/categories/**")
+						.uri("lb://catalog-service"))
+				// MS3 - order-service (includes payment)
+				.route("order-service", r -> r.path("/cart/**", "/orders/**")
+						.uri("lb://order-service"))
+				// MS4 - custom-order-service
+				.route("custom-order-service", r -> r.path("/api/requests/**", "/api/quotes/**")
+						.uri("lb://custom-order-service"))
+				// MS5 - delivery-service
+				.route("delivery-service", r -> r.path("/api/deliveries/**")
+						.uri("lb://delivery-service"))
+				// MSC - chat-service (REST)
+				.route("chat-service", r -> r.path("/api/conversations/**")
+						.uri("lb://chat-service"))
+				// MSC - chat-service (WebSocket)
+				.route("chat-service-ws", r -> r.path("/ws/**")
+						.uri("lb:ws://chat-service"))
 				.build();
-	}*/
-
-
+	}
 }

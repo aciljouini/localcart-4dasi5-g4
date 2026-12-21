@@ -1,0 +1,209 @@
+package tn.esprit.reviewservice.service;
+
+import org.springframework.stereotype.Service;
+import tn.esprit.reviewservice.client.OrderClient;
+import tn.esprit.reviewservice.dto.*;
+import tn.esprit.reviewservice.entity.Report;
+import tn.esprit.reviewservice.entity.Review;
+import tn.esprit.reviewservice.entity.ReviewStatus;
+import tn.esprit.reviewservice.entity.SellerReply;
+import tn.esprit.reviewservice.exception.BadRequestException;
+import tn.esprit.reviewservice.exception.ConflictException;
+import tn.esprit.reviewservice.exception.ForbiddenException;
+import tn.esprit.reviewservice.exception.NotFoundException;
+import tn.esprit.reviewservice.producer.ReviewProducer;
+import tn.esprit.reviewservice.repository.ReportRepository;
+import tn.esprit.reviewservice.repository.ReviewRepository;
+import tn.esprit.reviewservice.repository.SellerReplyRepository;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class ReviewService {
+
+    /** Statuts visibles par le public (un avis signalé reste visible jusqu'à la modération). */
+    private static final List<ReviewStatus> VISIBLE = List.of(ReviewStatus.PUBLISHED, ReviewStatus.REPORTED);
+
+    private final ReviewRepository reviewRepository;
+    private final SellerReplyRepository replyRepository;
+    private final ReportRepository reportRepository;
+    private final OrderClient orderClient;
+    private final ReviewProducer reviewProducer;
+
+    public ReviewService(ReviewRepository reviewRepository,
+                         SellerReplyRepository replyRepository,
+                         ReportRepository reportRepository,
+                         OrderClient orderClient,
+                         ReviewProducer reviewProducer) {
+        this.reviewRepository = reviewRepository;
+        this.replyRepository = replyRepository;
+        this.reportRepository = reportRepository;
+        this.orderClient = orderClient;
+        this.reviewProducer = reviewProducer;
+    }
+
+    // ---------- Review : CRUD ----------
+
+    public ReviewResponse create(CreateReviewRequest req) {
+        // Un avis par achat (orderId + productId)
+        if (reviewRepository.existsByOrderIdAndProductId(req.orderId(), req.productId())) {
+            throw new ConflictException("A review already exists for order " + req.orderId()
+                    + " and product " + req.productId());
+        }
+        // SYNCHRONE : MS3 confirme que le client a acheté le produit (403 sinon, 503 si MS3 en panne)
+        Boolean purchased = orderClient.verifyPurchase(req.customerId(), req.productId());
+        if (!Boolean.TRUE.equals(purchased)) {
+            throw new ForbiddenException("Customer " + req.customerId()
+                    + " has not purchased product " + req.productId());
+        }
+        Review r = new Review();
+        r.setProductId(req.productId());
+        r.setCustomerId(req.customerId());
+        r.setSellerId(req.sellerId());
+        r.setOrderId(req.orderId());
+        r.setRating(req.rating());
+        r.setComment(req.comment());
+        r.setStatus(ReviewStatus.PUBLISHED);
+        r.setCreatedAt(Instant.now());
+        // Sauvegarde dans MongoDB
+        Review saved = reviewRepository.save(r);
+
+        // ASYNCHRONE : publication de ReviewPosted dans RabbitMQ (MS2 met à jour la note moyenne)
+        String message = "ReviewPosted;reviewId=" + saved.getId()
+                + ";productId=" + saved.getProductId()
+                + ";rating=" + saved.getRating();
+        try {
+            reviewProducer.envoyerReviewPosted(message);
+        } catch (Exception e) {
+            // RabbitMQ arrêté : l'avis reste enregistré, on signale seulement l'échec
+            System.out.println("RabbitMQ indisponible, ReviewPosted non envoyé : " + e.getMessage());
+        }
+
+        return toResponse(saved);
+    }
+
+    public ReviewResponse get(String id) {
+        return toResponse(find(id));
+    }
+
+    /** Liste d'administration, filtrable par statut (ex. REPORTED = file de modération). */
+    public List<ReviewResponse> list(ReviewStatus status) {
+        List<Review> reviews = status == null
+                ? reviewRepository.findAllByOrderByCreatedAtDesc()
+                : reviewRepository.findByStatusOrderByCreatedAtDesc(status);
+        return reviews.stream().map(this::toResponse).toList();
+    }
+
+    public ReviewResponse update(String id, UpdateReviewRequest req) {
+        Review r = find(id);
+        if (!r.getCustomerId().equals(req.customerId())) {
+            throw new ForbiddenException("Only the author can edit this review");
+        }
+        if (r.getStatus() == ReviewStatus.HIDDEN) {
+            throw new ConflictException("A hidden review cannot be edited");
+        }
+        r.setRating(req.rating());
+        r.setComment(req.comment());
+        return toResponse(reviewRepository.save(r));
+    }
+
+    public void delete(String id) {
+        Review r = find(id);
+        replyRepository.deleteByReviewId(r.getId());
+        reportRepository.deleteByReviewId(r.getId());
+        reviewRepository.delete(r);
+    }
+
+    // ---------- Produit ----------
+
+    public List<ReviewResponse> productReviews(String productId) {
+        return reviewRepository.findByProductIdAndStatusInOrderByCreatedAtDesc(productId, VISIBLE)
+                .stream().map(this::toResponse).toList();
+    }
+
+    public RatingSummary productRating(String productId) {
+        List<Review> reviews = reviewRepository.findByProductIdAndStatusInOrderByCreatedAtDesc(productId, VISIBLE);
+        Map<Integer, Long> distribution = new LinkedHashMap<>();
+        for (int star = 5; star >= 1; star--) {
+            distribution.put(star, 0L);
+        }
+        reviews.forEach(r -> distribution.merge(r.getRating(), 1L, Long::sum));
+        double avg = reviews.stream().mapToInt(Review::getRating).average().orElse(0);
+        avg = Math.round(avg * 100.0) / 100.0;
+        return new RatingSummary(productId, avg, reviews.size(), distribution);
+    }
+
+    // ---------- Réponse vendeur ----------
+
+    public SellerReply reply(String reviewId, ReplyRequest req) {
+        Review r = find(reviewId);
+        if (!r.getSellerId().equals(req.sellerId())) {
+            throw new ForbiddenException("Only the seller of this product can reply");
+        }
+        if (replyRepository.existsByReviewId(reviewId)) {
+            throw new ConflictException("The seller has already replied to this review");
+        }
+        SellerReply reply = new SellerReply();
+        reply.setReviewId(reviewId);
+        reply.setSellerId(req.sellerId());
+        reply.setText(req.text());
+        reply.setCreatedAt(Instant.now());
+        return replyRepository.save(reply);
+    }
+
+    // ---------- Signalement ----------
+
+    public Report report(String reviewId, ReportRequest req) {
+        Review r = find(reviewId);
+        if (r.getCustomerId().equals(req.reporterId())) {
+            throw new BadRequestException("You cannot report your own review");
+        }
+        if (reportRepository.existsByReviewIdAndReporterId(reviewId, req.reporterId())) {
+            throw new ConflictException("You have already reported this review");
+        }
+        Report report = new Report();
+        report.setReviewId(reviewId);
+        report.setReporterId(req.reporterId());
+        report.setReason(req.reason());
+        report.setCreatedAt(Instant.now());
+        Report saved = reportRepository.save(report);
+
+        // Un avis publié passe en REPORTED (file de modération) ; un avis masqué le reste.
+        if (r.getStatus() == ReviewStatus.PUBLISHED) {
+            r.setStatus(ReviewStatus.REPORTED);
+            reviewRepository.save(r);
+        }
+        return saved;
+    }
+
+    public List<Report> reports(String reviewId) {
+        find(reviewId);
+        return reportRepository.findByReviewIdOrderByCreatedAtDesc(reviewId);
+    }
+
+    // ---------- Modération ----------
+
+    public ReviewResponse moderate(String reviewId, ModerateRequest req) {
+        if (req.status() == ReviewStatus.REPORTED) {
+            throw new BadRequestException("Moderation decision must be PUBLISHED or HIDDEN");
+        }
+        Review r = find(reviewId);
+        r.setStatus(req.status());
+        return toResponse(reviewRepository.save(r));
+    }
+
+    // ---------- utilitaires ----------
+
+    private Review find(String id) {
+        return reviewRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Review " + id + " not found"));
+    }
+
+    private ReviewResponse toResponse(Review r) {
+        SellerReply reply = replyRepository.findByReviewId(r.getId()).orElse(null);
+        return ReviewResponse.of(r, reply, reportRepository.countByReviewId(r.getId()));
+    }
+}
