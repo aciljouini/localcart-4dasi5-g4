@@ -20,7 +20,7 @@ import java.util.List;
 public class OrderResponse {
 
     private Long id;
-    private Long customerId;
+    private String customerId;
     private String deliveryAddress;
     private BigDecimal totalAmount;
     private OrderStatus status;

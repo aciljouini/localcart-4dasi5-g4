@@ -1,6 +1,7 @@
 package tn.esprit.orderservice.dto.request;
 
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,14 +19,14 @@ import java.math.BigDecimal;
 @Builder
 public class AddToCartRequest {
 
-    @NotNull(message = "L'ID du client est obligatoire")
-    private Long customerId;
+    @NotBlank(message = "L'ID du client est obligatoire")
+    private String customerId;
 
-    @NotNull(message = "L'ID du produit est obligatoire")
-    private Long productId;
+    @NotBlank(message = "L'ID du produit est obligatoire")
+    private String productId;
 
-    @NotNull(message = "L'ID du vendeur est obligatoire")
-    private Long sellerId;
+    @NotBlank(message = "L'ID du vendeur est obligatoire")
+    private String sellerId;
 
     @NotNull(message = "La quantité est obligatoire")
     @Min(value = 1, message = "La quantité doit être au minimum 1")

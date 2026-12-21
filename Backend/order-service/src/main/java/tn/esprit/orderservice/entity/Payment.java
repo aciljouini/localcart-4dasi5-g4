@@ -38,8 +38,8 @@ public class Payment {
     /**
      * Identifiant du client (dénormalisé pour requêtes rapides).
      */
-    @Column(name = "customer_id", nullable = false)
-    private Long customerId;
+    @Column(name = "customer_id", nullable = false, length = 50)
+    private String customerId;
 
     /**
      * Montant du paiement (copié depuis Order.totalAmount au moment du paiement).

@@ -16,8 +16,8 @@ import lombok.NoArgsConstructor;
 @Builder
 public class CreateOrderRequest {
 
-    @NotNull(message = "L'ID du client est obligatoire")
-    private Long customerId;
+    @NotBlank(message = "L'ID du client est obligatoire")
+    private String customerId;
 
     @NotBlank(message = "L'adresse de livraison est obligatoire")
     private String deliveryAddress;

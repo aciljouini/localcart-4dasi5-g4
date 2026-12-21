@@ -33,15 +33,15 @@ public class CartItem {
      * Identifiant du produit (provient de MS2 Catalogue).
      * Pas de clé étrangère vers MS2.
      */
-    @Column(name = "product_id", nullable = false)
-    private Long productId;
+    @Column(name = "product_id", nullable = false, length = 50)
+    private String productId;
 
     /**
-     * Identifiant du vendeur (provient de MS1).
+     * Identifiant du vendeur (provient de MS2).
      * Nécessaire pour découper les commandes par vendeur.
      */
-    @Column(name = "seller_id", nullable = false)
-    private Long sellerId;
+    @Column(name = "seller_id", nullable = false, length = 50)
+    private String sellerId;
 
     /**
      * Quantité du produit.

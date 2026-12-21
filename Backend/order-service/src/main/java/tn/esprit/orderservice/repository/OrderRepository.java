@@ -8,11 +8,12 @@ import tn.esprit.orderservice.entity.Order;
 import tn.esprit.orderservice.entity.OrderStatus;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
     
-    List<Order> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
+    List<Order> findByCustomerIdOrderByCreatedAtDesc(String customerId);
     
     List<Order> findByStatusOrderByCreatedAtDesc(OrderStatus status);
     
@@ -21,6 +22,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
            "WHERE o.customerId = :customerId " +
            "AND oi.productId = :productId " +
            "AND o.status IN ('CONFIRMED', 'SHIPPED', 'DELIVERED')")
-    boolean hasCustomerPurchasedProduct(@Param("customerId") Long customerId, 
-                                        @Param("productId") Long productId);
+    boolean hasCustomerPurchasedProduct(@Param("customerId") String customerId, 
+                                        @Param("productId") String productId);
+    
+    @Query("SELECT o FROM Order o JOIN o.items oi " +
+           "WHERE o.customerId = :customerId " +
+           "AND oi.productId = :productId " +
+           "AND o.status IN ('CONFIRMED', 'SHIPPED', 'DELIVERED') " +
+           "ORDER BY o.confirmedAt DESC")
+    Optional<Order> findFirstPurchaseByCustomerAndProduct(@Param("customerId") String customerId,
+                                                           @Param("productId") String productId);
 }
