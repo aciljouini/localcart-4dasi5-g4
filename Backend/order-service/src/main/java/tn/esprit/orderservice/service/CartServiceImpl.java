@@ -23,14 +23,14 @@ public class CartServiceImpl implements CartService {
 
     @Override
     @Transactional(readOnly = true)
-    public CartResponse getCart(Long customerId) {
+    public CartResponse getCart(String customerId) {
         Cart cart = cartRepository.findByCustomerId(customerId)
                 .orElseGet(() -> createNewCart(customerId));
         return cartMapper.toResponse(cart);
     }
 
     @Override
-    public CartResponse addToCart(Long customerId, AddToCartRequest request) {
+    public CartResponse addToCart(String customerId, AddToCartRequest request) {
         Cart cart = cartRepository.findByCustomerId(customerId)
                 .orElseGet(() -> createNewCart(customerId));
 
@@ -49,7 +49,7 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    public void removeFromCart(Long customerId, Long cartItemId) {
+    public void removeFromCart(String customerId, Long cartItemId) {
         Cart cart = cartRepository.findByCustomerId(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Panier introuvable pour le client " + customerId));
 
@@ -64,7 +64,7 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    public void clearCart(Long customerId) {
+    public void clearCart(String customerId) {
         Cart cart = cartRepository.findByCustomerId(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Panier introuvable pour le client " + customerId));
 
@@ -73,7 +73,7 @@ public class CartServiceImpl implements CartService {
         log.info("Cart cleared for customer {}", customerId);
     }
 
-    private Cart createNewCart(Long customerId) {
+    private Cart createNewCart(String customerId) {
         Cart cart = Cart.builder()
                 .customerId(customerId)
                 .build();

@@ -9,7 +9,7 @@ import java.util.Optional;
 @Repository
 public interface CartRepository extends JpaRepository<Cart, Long> {
     
-    Optional<Cart> findByCustomerId(Long customerId);
+    Optional<Cart> findByCustomerId(String customerId);
     
-    boolean existsByCustomerId(Long customerId);
+    boolean existsByCustomerId(String customerId);
 }

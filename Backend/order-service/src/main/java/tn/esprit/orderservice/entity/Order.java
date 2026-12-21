@@ -36,8 +36,8 @@ public class Order {
     /**
      * Identifiant du client (provient de MS1).
      */
-    @Column(name = "customer_id", nullable = false)
-    private Long customerId;
+    @Column(name = "customer_id", nullable = false, length = 50)
+    private String customerId;
 
     /**
      * Adresse de livraison complète (récupérée depuis MS1 au moment du passage en caisse).
@@ -166,7 +166,7 @@ public class Order {
     /**
      * Retourne tous les IDs de vendeurs distincts dans cette commande.
      */
-    public List<Long> getSellerIds() {
+    public List<String> getSellerIds() {
         return items.stream()
                 .map(OrderItem::getSellerId)
                 .distinct()

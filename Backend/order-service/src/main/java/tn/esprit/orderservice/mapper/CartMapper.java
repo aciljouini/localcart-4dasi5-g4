@@ -37,7 +37,7 @@ public class CartMapper {
                 .build();
     }
 
-    public CartItem toEntity(Long productId, Long sellerId, Integer quantity, BigDecimal unitPrice) {
+    public CartItem toEntity(String productId, String sellerId, Integer quantity, BigDecimal unitPrice) {
         return CartItem.builder()
                 .productId(productId)
                 .sellerId(sellerId)

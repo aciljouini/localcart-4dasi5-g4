@@ -2,6 +2,10 @@ package tn.esprit.orderservice.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,95 +16,133 @@ import org.springframework.web.bind.annotation.*;
 import tn.esprit.orderservice.dto.request.CreateOrderRequest;
 import tn.esprit.orderservice.dto.request.UpdateOrderStatusRequest;
 import tn.esprit.orderservice.dto.response.OrderResponse;
+import tn.esprit.orderservice.dto.response.PurchaseVerificationResponse;
 import tn.esprit.orderservice.service.OrderService;
 
 import java.util.List;
 import java.util.Map;
 
-/**
- * Contrôleur REST pour la gestion des commandes.
- */
 @RestController
 @RequestMapping("/orders")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "Orders", description = "API de gestion des commandes")
+@Tag(name = "Orders", description = "Gestion des commandes")
 public class OrderController {
 
     private final OrderService orderService;
 
+    // ------------------------------------------------------------------
+    // POST /orders
+    // ------------------------------------------------------------------
     @PostMapping
     @Operation(
-            summary = "Créer une commande",
-            description = "Crée une commande à partir du panier du client. Vide le panier après création."
+        summary = "Créer une commande",
+        description = """
+            Crée une commande à partir du panier du client.
+            Appelle MS2 (catalog-service) pour vérifier le stock et récupérer
+            le prix officiel de chaque article avant de persister la commande.
+            La commande est créée directement en PENDING_PAYMENT.
+            Le panier est vidé après création réussie.
+            """
     )
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Commande créée"),
+        @ApiResponse(responseCode = "404", description = "Produit inconnu dans le catalogue",
+                     content = @Content(schema = @Schema(implementation = Map.class))),
+        @ApiResponse(responseCode = "409", description = "Stock insuffisant ou panier vide",
+                     content = @Content(schema = @Schema(implementation = Map.class))),
+        @ApiResponse(responseCode = "503", description = "Catalogue indisponible",
+                     content = @Content(schema = @Schema(implementation = Map.class)))
+    })
     public ResponseEntity<OrderResponse> createOrder(@Valid @RequestBody CreateOrderRequest request) {
-        log.info("POST /orders - Creating order for customer {}", request.getCustomerId());
-        OrderResponse response = orderService.createOrder(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        log.info("POST /orders — customer={}", request.getCustomerId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createOrder(request));
     }
 
+    // ------------------------------------------------------------------
+    // GET /orders/{id}
+    // ------------------------------------------------------------------
     @GetMapping("/{id}")
-    @Operation(
-            summary = "Récupérer une commande par ID",
-            description = "Retourne les détails complets d'une commande"
-    )
-    public ResponseEntity<OrderResponse> getOrderById(
-            @Parameter(description = "ID de la commande") @PathVariable Long id) {
-        log.info("GET /orders/{} - Fetching order", id);
-        OrderResponse response = orderService.getOrderById(id);
-        return ResponseEntity.ok(response);
+    @Operation(summary = "Récupérer une commande par ID")
+    public ResponseEntity<OrderResponse> getOrderById(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.getOrderById(id));
     }
 
+    // ------------------------------------------------------------------
+    // GET /orders?customerId=
+    // ------------------------------------------------------------------
     @GetMapping
-    @Operation(
-            summary = "Récupérer les commandes d'un client",
-            description = "Retourne toutes les commandes d'un client, triées par date de création décroissante"
-    )
+    @Operation(summary = "Lister les commandes d'un client")
     public ResponseEntity<List<OrderResponse>> getOrdersByCustomer(
-            @Parameter(description = "ID du client") @RequestParam Long customerId) {
-        log.info("GET /orders?customerId={} - Fetching orders", customerId);
-        List<OrderResponse> responses = orderService.getOrdersByCustomer(customerId);
-        return ResponseEntity.ok(responses);
+            @Parameter(description = "ID du client (String)") @RequestParam String customerId) {
+        return ResponseEntity.ok(orderService.getOrdersByCustomer(customerId));
     }
 
+    // ------------------------------------------------------------------
+    // PUT /orders/{id}/status
+    // ------------------------------------------------------------------
     @PutMapping("/{id}/status")
     @Operation(
-            summary = "Mettre à jour le statut d'une commande",
-            description = "Change le statut d'une commande (transitions valides uniquement). Utilisé par les vendeurs pour passer à SHIPPED ou DELIVERED."
+        summary = "Mettre à jour le statut",
+        description = """
+            Transitions autorisées via cet endpoint :
+            - PENDING_PAYMENT → CANCELLED
+            - CONFIRMED → SHIPPED ou CANCELLED
+            - SHIPPED → DELIVERED
+            La transition PENDING_PAYMENT → CONFIRMED est réservée à POST /orders/{id}/pay.
+            """
     )
     public ResponseEntity<OrderResponse> updateOrderStatus(
-            @Parameter(description = "ID de la commande") @PathVariable Long id,
+            @PathVariable Long id,
             @Valid @RequestBody UpdateOrderStatusRequest request) {
-        log.info("PUT /orders/{}/status - Updating status to {}", id, request.getStatus());
-        OrderResponse response = orderService.updateOrderStatus(id, request);
-        return ResponseEntity.ok(response);
+        log.info("PUT /orders/{}/status — {}", id, request.getStatus());
+        return ResponseEntity.ok(orderService.updateOrderStatus(id, request));
     }
 
+    // ------------------------------------------------------------------
+    // POST /orders/{id}/cancel
+    // ------------------------------------------------------------------
     @PostMapping("/{id}/cancel")
     @Operation(
-            summary = "Annuler une commande",
-            description = "Annule une commande (statuts CREATED, PENDING_PAYMENT ou CONFIRMED uniquement)"
+        summary = "Annuler une commande",
+        description = "Annule une commande en PENDING_PAYMENT ou CONFIRMED. " +
+                      "Si un paiement COMPLETED existe, le remboursement est déclenché automatiquement."
     )
     public ResponseEntity<Void> cancelOrder(
-            @Parameter(description = "ID de la commande") @PathVariable Long id,
+            @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body) {
-        String reason = body != null ? body.get("reason") : "Annulation demandée par le client";
-        log.info("POST /orders/{}/cancel - Cancelling order with reason: {}", id, reason);
+        String reason = (body != null && body.get("reason") != null)
+                ? body.get("reason")
+                : "Annulation demandée par le client";
+        log.info("POST /orders/{}/cancel — reason={}", id, reason);
         orderService.cancelOrder(id, reason);
         return ResponseEntity.noContent().build();
     }
 
+    // ------------------------------------------------------------------
+    // GET /orders/verify — utilisé par MS6 (Avis)
+    // ------------------------------------------------------------------
     @GetMapping("/verify")
     @Operation(
-            summary = "Vérifier qu'un client a acheté un produit",
-            description = "Vérifie si un client a déjà acheté un produit (commandes CONFIRMED, SHIPPED ou DELIVERED). Utilisé par MS6 (Avis)."
+        summary = "Vérifier qu'un client a acheté un produit",
+        description = """
+            Utilisé par MS6 (Avis) pour vérifier l'éligibilité à laisser un avis.
+            Seules les commandes en statut CONFIRMED, SHIPPED ou DELIVERED comptent.
+            CONFIRMED n'est atteint que par un paiement réussi.
+            Retourne hasPurchased, orderId et sellerId si l'achat est confirmé.
+            """
     )
-    public ResponseEntity<Map<String, Boolean>> verifyPurchase(
-            @Parameter(description = "ID du client") @RequestParam Long customerId,
-            @Parameter(description = "ID du produit") @RequestParam Long productId) {
-        log.info("GET /orders/verify?customerId={}&productId={}", customerId, productId);
-        boolean hasPurchased = orderService.hasCustomerPurchasedProduct(customerId, productId);
-        return ResponseEntity.ok(Map.of("hasPurchased", hasPurchased));
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+                     description = "hasPurchased=true  → inclut orderId et sellerId\n" +
+                                   "hasPurchased=false → orderId et sellerId absents")
+    })
+    public ResponseEntity<PurchaseVerificationResponse> verifyPurchase(
+            @Parameter(description = "ID du client (String, ex: customer-1)")
+            @RequestParam String customerId,
+            @Parameter(description = "ID du produit (String, ex: prod-abc)")
+            @RequestParam String productId) {
+        log.info("GET /orders/verify — customerId={}, productId={}", customerId, productId);
+        return ResponseEntity.ok(orderService.verifyPurchase(customerId, productId));
     }
 }

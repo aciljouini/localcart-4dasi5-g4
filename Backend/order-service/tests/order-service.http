@@ -1,0 +1,329 @@
+### ================================================================
+### ORDER-SERVICE — Tests complets
+### MS3 port 8083 | MS2 (catalog-service) port 8082 | Eureka 8761
+### ================================================================
+
+@base = http://localhost:8083
+@ms2  = http://localhost:8082
+
+### ================================================================
+### 0. DONNÉES DE TEST — créer des produits dans MS2 (catalog-service)
+###    À exécuter UNE FOIS avant les tests si MS2 est disponible.
+### ================================================================
+
+### 0.1 Créer produit 1 (stock suffisant)
+POST {{ms2}}/products
+Content-Type: application/json
+
+{
+  "name": "Lampe artisanale",
+  "description": "Lampe en bois",
+  "price": 45.00,
+  "stockQuantity": 10,
+  "active": true
+}
+
+### 0.2 Créer produit 2 (stock suffisant)
+POST {{ms2}}/products
+Content-Type: application/json
+
+{
+  "name": "Tableau peint",
+  "description": "Huile sur toile 50x70",
+  "price": 120.00,
+  "stockQuantity": 3,
+  "active": true
+}
+
+### ================================================================
+### 1. PANIER — Cart CRUD
+### ================================================================
+
+### 1.1 Ajouter produit 1 au panier
+# Remplace <product-id-1> par l'ID retourné par MS2
+POST {{base}}/cart/items
+Content-Type: application/json
+
+{
+  "customerId": "customer-1",
+  "productId": "<product-id-1>",
+  "sellerId": "seller-1",
+  "quantity": 2,
+  "unitPrice": 45.00
+}
+
+### 1.2 Ajouter produit 2 au panier
+POST {{base}}/cart/items
+Content-Type: application/json
+
+{
+  "customerId": "customer-1",
+  "productId": "<product-id-2>",
+  "sellerId": "seller-1",
+  "quantity": 1,
+  "unitPrice": 120.00
+}
+
+### 1.3 Consulter le panier
+GET {{base}}/cart?customerId=customer-1
+
+### 1.4 Supprimer un article du panier
+# Remplace 1 par l'ID de l'article retourné par 1.1
+DELETE {{base}}/cart/items/1?customerId=customer-1
+
+### ================================================================
+### 2. COMMANDE — Scénario nominal (MS2 disponible)
+### ================================================================
+
+### 2.1 Créer une commande depuis le panier
+# Lance GET /products/{id} + POST /products/{id}/stock/check pour chaque article
+# Crée la commande en PENDING_PAYMENT
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerId": "customer-1",
+  "deliveryAddress": "10 Rue de la Paix, 75001 Paris, France"
+}
+
+### 2.2 Vérifier la commande créée (status = PENDING_PAYMENT)
+# Remplace 1 par l'ID retourné
+GET {{base}}/orders/1
+
+### 2.3 Lister les commandes du client
+GET {{base}}/orders?customerId=customer-1
+
+### ================================================================
+### 3. PAIEMENT
+### ================================================================
+
+### 3.1 Payer (carte SUCCESS) → Order passe à CONFIRMED
+POST {{base}}/orders/1/pay
+Content-Type: application/json
+
+{
+  "method": "CREDIT_CARD",
+  "cardNumber": "4111111111111111"
+}
+
+### 3.2 Vérifier la commande (status = CONFIRMED)
+GET {{base}}/orders/1
+
+### 3.3 Vérifier le paiement (status = COMPLETED)
+GET {{base}}/orders/1/payment
+
+### 3.4 Test idempotence — rappeler /pay (retourne le même paiement)
+POST {{base}}/orders/1/pay
+Content-Type: application/json
+
+{
+  "method": "CREDIT_CARD",
+  "cardNumber": "4111111111111111"
+}
+
+### 3.5 Payer avec carte refusée (nouveau scénario)
+# 1. Remettre un article dans le panier
+POST {{base}}/cart/items
+Content-Type: application/json
+
+{
+  "customerId": "customer-2",
+  "productId": "<product-id-1>",
+  "sellerId": "seller-1",
+  "quantity": 1,
+  "unitPrice": 45.00
+}
+
+# 2. Créer commande customer-2
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerId": "customer-2",
+  "deliveryAddress": "5 Avenue de l'Opéra, 75002 Paris"
+}
+
+# 3. Payer avec carte déclinée → Payment FAILED, Order reste PENDING_PAYMENT
+POST {{base}}/orders/2/pay
+Content-Type: application/json
+
+{
+  "method": "CREDIT_CARD",
+  "cardNumber": "4000000000000002"
+}
+
+# 4. Retry avec carte valide → nouveau Payment COMPLETED, Order CONFIRMED
+POST {{base}}/orders/2/pay
+Content-Type: application/json
+
+{
+  "method": "CREDIT_CARD",
+  "cardNumber": "4111111111111111"
+}
+
+### ================================================================
+### 4. STATUTS — Transitions vendeur
+### ================================================================
+
+### 4.1 Passer la commande 1 en SHIPPED (vendeur)
+PUT {{base}}/orders/1/status
+Content-Type: application/json
+
+{
+  "status": "SHIPPED"
+}
+
+### 4.2 Passer la commande 1 en DELIVERED
+PUT {{base}}/orders/1/status
+Content-Type: application/json
+
+{
+  "status": "DELIVERED"
+}
+
+### 4.3 Transition invalide (doit retourner 409)
+# PENDING_PAYMENT → CONFIRMED interdit via /status
+PUT {{base}}/orders/2/status
+Content-Type: application/json
+
+{
+  "status": "CONFIRMED"
+}
+
+### ================================================================
+### 5. ANNULATION ET REMBOURSEMENT
+### ================================================================
+
+### 5.1 Annuler une commande PENDING_PAYMENT (sans remboursement)
+# Créer d'abord une commande, ne pas la payer, puis annuler
+POST {{base}}/orders/3/cancel
+Content-Type: application/json
+
+{
+  "reason": "Client a changé d'avis"
+}
+
+### 5.2 Annuler une commande CONFIRMED → remboursement automatique
+# (commande 2 est CONFIRMED après retry)
+POST {{base}}/orders/2/cancel
+Content-Type: application/json
+
+{
+  "reason": "Délai trop long"
+}
+
+### 5.3 Vérifier le remboursement automatique
+GET {{base}}/orders/2/payment
+
+### ================================================================
+### 6. VÉRIFICATION ACHAT — MS6 Avis
+### ================================================================
+
+### 6.1 Client a acheté (commande CONFIRMED/SHIPPED/DELIVERED)
+# hasPurchased = true, orderId et sellerId présents
+GET {{base}}/orders/verify?customerId=customer-1&productId=<product-id-1>
+
+### 6.2 Client n'a pas acheté ce produit
+# hasPurchased = false
+GET {{base}}/orders/verify?customerId=customer-1&productId=produit-inexistant
+
+### 6.3 Commande annulée ne compte pas
+# customer-2 a sa commande annulée → hasPurchased = false
+GET {{base}}/orders/verify?customerId=customer-2&productId=<product-id-1>
+
+### ================================================================
+### 7. TESTS RÉSILIENCE — MS2 en panne
+### ================================================================
+
+### 7.1 Arrêter MS2, puis tenter de créer une commande
+# Arrête catalog-service, remets un article dans le panier, puis :
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerId": "customer-3",
+  "deliveryAddress": "1 Rue Test"
+}
+# Attendu : 503 Service Unavailable, panier intact
+
+### 7.2 Vérifier que le panier est intact après 503
+GET {{base}}/cart?customerId=customer-3
+
+### 7.3 Produit inconnu dans MS2 → 404
+# Remplace <id> par un ID inexistant dans MS2
+POST {{base}}/cart/items
+Content-Type: application/json
+
+{
+  "customerId": "customer-4",
+  "productId": "prod-inexistant",
+  "sellerId": "seller-1",
+  "quantity": 1,
+  "unitPrice": 10.00
+}
+
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerId": "customer-4",
+  "deliveryAddress": "2 Rue Test"
+}
+# Attendu : 404 Not Found
+
+### 7.4 Stock insuffisant dans MS2 → 409
+# Ajouter 999 unités d'un produit qui n'en a que 10
+POST {{base}}/cart/items
+Content-Type: application/json
+
+{
+  "customerId": "customer-5",
+  "productId": "<product-id-1>",
+  "sellerId": "seller-1",
+  "quantity": 999,
+  "unitPrice": 45.00
+}
+
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "customerId": "customer-5",
+  "deliveryAddress": "3 Rue Test"
+}
+# Attendu : 409 Conflict
+
+### ================================================================
+### COMMANDES DE DÉMARRAGE DES SERVICES
+### (à exécuter dans des terminaux séparés)
+###
+### 1. MySQL
+###    Déjà démarré sur port 3306 (vérifier via XAMPP ou services.msc)
+###    Créer la base si elle n'existe pas :
+###    mysql -u root -e "CREATE DATABASE IF NOT EXISTS orderdb;"
+###
+### 2. Exécuter le script de migration (OBLIGATOIRE avant premier démarrage)
+###    mysql -u root orderdb < migration-to-string-ids.sql
+###
+### 3. Eureka Server
+###    cd ..\eureka-server
+###    .\mvnw.cmd spring-boot:run
+###    → http://localhost:8761
+###
+### 4. MS2 Catalogue (catalog-service)
+###    cd ..\catalog-service
+###    .\mvnw.cmd spring-boot:run
+###    → http://localhost:8082/swagger-ui.html
+###
+### 5. MS3 Order Service
+###    cd ..\order-service
+###    .\mvnw.cmd spring-boot:run
+###    → http://localhost:8083/swagger-ui.html
+###
+### Pour tester la panne MS2 :
+###    Arrêter catalog-service (Ctrl+C dans son terminal)
+###    → Les appels MS2 de MS3 retournent 503 après timeout (3s)
+###    → Le circuit s'ouvre après 5 erreurs consécutives (fenêtre de 10 appels)
+###    → Après 10s, le circuit passe en HALF-OPEN pour tester
+###    → Redémarrer catalog-service pour fermer le circuit
+### ================================================================

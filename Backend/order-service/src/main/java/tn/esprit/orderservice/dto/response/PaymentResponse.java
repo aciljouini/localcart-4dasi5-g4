@@ -20,7 +20,7 @@ public class PaymentResponse {
 
     private Long id;
     private Long orderId;
-    private Long customerId;
+    private String customerId;
     private BigDecimal amount;
     private String method;
     private PaymentStatus status;
