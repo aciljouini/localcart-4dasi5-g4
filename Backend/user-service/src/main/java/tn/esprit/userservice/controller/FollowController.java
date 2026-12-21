@@ -28,10 +28,9 @@ import java.util.List;
  *
  * <p>The controller contains no business logic: it resolves the acting user id
  * centrally through {@code @CurrentUserId} (never touching
- * {@code HttpServletRequest}), passes the digit-constrained path id to
+ * {@code HttpServletRequest}), passes the path id (a Keycloak user UUID) to
  * {@link FollowService} as a plain target-user {@code String}, and only sets
- * HTTP status codes and headers. Non-numeric ids fail the {@code \\d+}
- * constraint and surface as 400 via the global exception-handler advice.
+ * HTTP status codes and headers.
  */
 @Tag(name = "Users", description = "Follows and followers between Keycloak-identified users")
 @RestController
@@ -50,7 +49,7 @@ public class FollowController {
             @ApiResponse(responseCode = "409", description = "Target already followed by the current user"),
             @ApiResponse(responseCode = "503", description = "Keycloak unavailable")
     })
-    @PostMapping("/{id:\\d+}/follow")
+    @PostMapping("/{id}/follow")
     public ResponseEntity<Void> follow(
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUserId String currentUserId) {
@@ -65,7 +64,7 @@ public class FollowController {
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Follow removed if present; always succeeds")
     })
-    @DeleteMapping("/{id:\\d+}/follow")
+    @DeleteMapping("/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unfollow(
             @PathVariable String id,
@@ -79,7 +78,7 @@ public class FollowController {
             @ApiResponse(responseCode = "200", description = "Follower page for the requested user"),
             @ApiResponse(responseCode = "400", description = "Invalid page/size types, invalid id, or missing X-User-Id header")
     })
-    @GetMapping("/{id:\\d+}/followers")
+    @GetMapping("/{id}/followers")
     public List<FollowerResponse> followers(
             @PathVariable String id,
             @RequestParam(defaultValue = "0") Integer page,
