@@ -11,6 +11,11 @@ import tn.esprit.catalogservice.event.EventTypes;
 public class RabbitMQConfig {
 
     public static final String EXCHANGE = "localcart.events";
+    /** Exchange de MS3 Commandes (order-service) : c'est là qu'il publie ses événements. */
+    public static final String ORDER_EXCHANGE = "order.events";
+    public static final String ORDER_CONFIRMED_KEY = "order.confirmed";
+    public static final String ORDER_CANCELLED_KEY = "order.cancelled";
+
     public static final String DLX = "localcart.events.dlx";
     public static final String STOCK_QUEUE = "catalogue.stock.update";
     public static final String RATING_QUEUE = "catalogue.rating.update";
@@ -19,6 +24,12 @@ public class RabbitMQConfig {
     @Bean
     public TopicExchange eventsExchange() {
         return ExchangeBuilder.topicExchange(EXCHANGE).durable(true).build();
+    }
+
+    /** Même nom, même type et durable comme chez MS3 : peu importe qui démarre en premier. */
+    @Bean
+    public TopicExchange orderEventsExchange() {
+        return ExchangeBuilder.topicExchange(ORDER_EXCHANGE).durable(true).build();
     }
 
     @Bean
@@ -49,6 +60,18 @@ public class RabbitMQConfig {
     @Bean
     public Binding orderCancelledBinding() {
         return BindingBuilder.bind(stockQueue()).to(eventsExchange()).with(EventTypes.ORDER_CANCELLED);
+    }
+
+    /** order.confirmed (MS3) -> catalogue.stock.update */
+    @Bean
+    public Binding ms3OrderConfirmedBinding() {
+        return BindingBuilder.bind(stockQueue()).to(orderEventsExchange()).with(ORDER_CONFIRMED_KEY);
+    }
+
+    /** order.cancelled (MS3) -> catalogue.stock.update (même file : l'ordre est gardé) */
+    @Bean
+    public Binding ms3OrderCancelledBinding() {
+        return BindingBuilder.bind(stockQueue()).to(orderEventsExchange()).with(ORDER_CANCELLED_KEY);
     }
 
     @Bean
