@@ -19,10 +19,10 @@ public class DeliveryService {
 
     private static final int MAX_ATTEMPTS = 3;
 
-    private final DeliveryRepository deliveryRepository;
+    private final DeliveryRepository      deliveryRepository;
     private final TrackingEventRepository trackingEventRepository;
-    private final DeliveryZoneService zoneService;
-    private final CourierService courierService;
+    private final DeliveryZoneService     zoneService;
+    private final CourierService          courierService;
 
     // ── Create ──────────────────────────────────────────────────────────────
 
@@ -97,7 +97,7 @@ public class DeliveryService {
 
         DeliveryStateMachine.validate(delivery.getStatus(), next);
 
-        // Business rule: after 3 failed attempts -> RETURNED only
+        // Règle : après 3 échecs → RETURNED seulement
         if (next == DeliveryStatus.ASSIGNED && delivery.getStatus() == DeliveryStatus.FAILED) {
             if (delivery.getAttempts() >= MAX_ATTEMPTS) {
                 throw new IllegalArgumentException(
@@ -119,7 +119,7 @@ public class DeliveryService {
     // ── Tracking history ────────────────────────────────────────────────────
 
     public TrackingHistoryResponse getTracking(Long deliveryId) {
-        getOrThrow(deliveryId); // ensures delivery exists
+        getOrThrow(deliveryId);
         List<TrackingEventResponse> events = trackingEventRepository
                 .findByDeliveryIdOrderByCreatedAtAsc(deliveryId)
                 .stream()
@@ -143,7 +143,7 @@ public class DeliveryService {
                 .build();
     }
 
-    // ── Delete (admin use) ──────────────────────────────────────────────────
+    // ── Delete ──────────────────────────────────────────────────────────────
 
     @Transactional
     public void delete(Long id) {
@@ -161,13 +161,12 @@ public class DeliveryService {
     }
 
     private void recordTracking(Delivery delivery, DeliveryStatus status, String note) {
-        TrackingEvent event = TrackingEvent.builder()
+        trackingEventRepository.save(TrackingEvent.builder()
                 .delivery(delivery)
                 .status(status)
                 .note(note)
                 .createdAt(LocalDateTime.now())
-                .build();
-        trackingEventRepository.save(event);
+                .build());
     }
 
     private DeliveryResponse toResponse(Delivery d) {
