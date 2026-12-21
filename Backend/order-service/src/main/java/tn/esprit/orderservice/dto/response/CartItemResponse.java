@@ -17,8 +17,8 @@ import java.math.BigDecimal;
 public class CartItemResponse {
 
     private Long id;
-    private Long productId;
-    private Long sellerId;
+    private String productId;
+    private String sellerId;
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal subtotal;

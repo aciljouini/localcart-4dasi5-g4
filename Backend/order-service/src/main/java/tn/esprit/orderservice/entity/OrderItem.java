@@ -32,14 +32,14 @@ public class OrderItem {
     /**
      * Identifiant du produit (provient de MS2 Catalogue).
      */
-    @Column(name = "product_id", nullable = false)
-    private Long productId;
+    @Column(name = "product_id", nullable = false, length = 50)
+    private String productId;
 
     /**
-     * Identifiant du vendeur (provient de MS1).
+     * Identifiant du vendeur (provient de MS2).
      */
-    @Column(name = "seller_id", nullable = false)
-    private Long sellerId;
+    @Column(name = "seller_id", nullable = false, length = 50)
+    private String sellerId;
 
     /**
      * Quantité commandée.

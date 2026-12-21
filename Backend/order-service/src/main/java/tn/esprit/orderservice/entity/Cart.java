@@ -33,8 +33,8 @@ public class Cart {
      * Identifiant du client (provient de MS1 Utilisateurs).
      * Pas de clé étrangère vers MS1, uniquement l'ID.
      */
-    @Column(name = "customer_id", nullable = false, unique = true)
-    private Long customerId;
+    @Column(name = "customer_id", nullable = false, unique = true, length = 50)
+    private String customerId;
 
     /**
      * Articles dans le panier.

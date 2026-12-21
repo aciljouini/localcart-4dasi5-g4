@@ -22,7 +22,7 @@ public class CartController {
     @GetMapping
     @Operation(summary = "Consulter mon panier")
     public ResponseEntity<CartResponse> getCart(
-            @RequestParam Long customerId
+            @RequestParam String customerId
     ) {
         return ResponseEntity.ok(cartService.getCart(customerId));
     }
@@ -39,7 +39,7 @@ public class CartController {
     @DeleteMapping("/items/{itemId}")
     @Operation(summary = "Retirer un article du panier")
     public ResponseEntity<Void> removeFromCart(
-            @RequestParam Long customerId,
+            @RequestParam String customerId,
             @PathVariable Long itemId
     ) {
         cartService.removeFromCart(customerId, itemId);

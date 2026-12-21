@@ -19,7 +19,7 @@ import java.util.List;
 public class CartResponse {
 
     private Long id;
-    private Long customerId;
+    private String customerId;
     private List<CartItemResponse> items;
     private BigDecimal totalAmount;
     private Integer totalItems;
