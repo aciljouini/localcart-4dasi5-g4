@@ -1,0 +1,149 @@
+package tn.esprit.userservice.client;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import lombok.RequiredArgsConstructor;
+import tn.esprit.userservice.config.KeycloakProperties;
+import tn.esprit.userservice.exception.ServiceUnavailableException;
+
+/**
+ * Synchronous Keycloak admin client performing the single external call of this
+ * service: a user-existence check executed before creating a follow
+ * (Requirements 12.1-12.5, 17.7).
+ *
+ * <ul>
+ *   <li>{@code keycloak.enabled=false} short-circuits {@link #userExists(String)}
+ *       to {@code true} with zero HTTP calls (Req 12.1).</li>
+ *   <li>When enabled, an admin token is obtained once via the client_credentials
+ *       grant and cached until 30 s before its {@code expires_in} (Req 12.2).</li>
+ *   <li>{@code GET /admin/realms/{realm}/users/{id}} answers 2xx -> exists,
+ *       404 -> unknown user, connect/read errors and any other failure ->
+ *       {@link ServiceUnavailableException} mapped to 503 (Req 12.3, 12.4).</li>
+ *   <li>The {@link RestClient} is built lazily with 2 s connect / 3 s read
+ *       timeouts using Boot's {@link ClientHttpRequestFactorySettings}; no extra
+ *       HTTP-client dependency is added.</li>
+ * </ul>
+ */
+@Component
+@RequiredArgsConstructor
+public class KeycloakClient {
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration TOKEN_EXPIRY_MARGIN = Duration.ofSeconds(30);
+    private static final String TOKEN_GRANT_TYPE = "client_credentials";
+
+    private final KeycloakProperties props;
+
+    private volatile RestClient restClient;
+    private volatile CachedToken token;
+
+    /**
+     * Reports whether the given Keycloak user id exists. The only I/O method of
+     * this client; invoked exclusively from {@code FollowService.follow(...)}.
+     */
+    public boolean userExists(String userId) {
+        if (!props.enabled()) {
+            return true;
+        }
+        try {
+            client().get()
+                    .uri(props.baseUrl() + "/admin/realms/{r}/users/{id}", props.realm(), userId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken())
+                    .retrieve()
+                    .toBodilessEntity();                    // any 2xx lands here
+            return true;
+        } catch (HttpClientErrorException.NotFound e) {
+            return false;                                  // 404 -> unknown user
+        } catch (RestClientException e) {                   // connect/read errors, other failures
+            throw new ServiceUnavailableException("Keycloak");
+        }
+    }
+
+    /**
+     * Returns a cached admin token, refreshing it (single token request) when
+     * less than the 30 s expiry margin remains.
+     */
+    private String adminToken() {
+        CachedToken current = token;
+        if (current != null && current.usable()) {
+            return current.accessToken();
+        }
+        synchronized (this) {
+            current = token;
+            if (current != null && current.usable()) {
+                return current.accessToken();
+            }
+            CachedToken fresh = fetchToken();
+            token = fresh;
+            return fresh.accessToken();
+        }
+    }
+
+    private CachedToken fetchToken() {
+        try {
+            MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+            form.add("grant_type", TOKEN_GRANT_TYPE);
+            form.add("client_id", props.clientId());
+            form.add("client_secret", props.clientSecret());
+
+            Map<String, Object> body = client().post()
+                    .uri(props.baseUrl() + "/realms/{r}/protocol/openid-connect/token", props.realm())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<Map<String, Object>>() { });
+
+            String accessToken = body == null ? null : String.valueOf(body.get("access_token"));
+            Object expiresIn = body == null ? null : body.get("expires_in");
+            long expiresInSeconds = expiresIn instanceof Number number ? number.longValue() : 0L;
+            if (accessToken == null || accessToken.isBlank() || expiresInSeconds <= 0L) {
+                throw new ServiceUnavailableException("Keycloak");
+            }
+            return new CachedToken(accessToken, Instant.now().plus(Duration.ofSeconds(expiresInSeconds)));
+        } catch (ServiceUnavailableException e) {
+            throw e;
+        } catch (RestClientException e) {
+            throw new ServiceUnavailableException("Keycloak");
+        }
+    }
+
+    private RestClient client() {
+        RestClient client = restClient;
+        if (client == null) {
+            synchronized (this) {
+                client = restClient;
+                if (client == null) {
+                    SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+                    factory.setConnectTimeout((int) CONNECT_TIMEOUT.toMillis());
+                    factory.setReadTimeout((int) READ_TIMEOUT.toMillis());
+                    client = RestClient.builder()
+                            .requestFactory(factory)
+                            .build();
+                    restClient = client;
+                }
+            }
+        }
+        return client;
+    }
+
+    /** Cached bearer token with its expiry instant; usable until {@code expiresAt - 30s}. */
+    private record CachedToken(String accessToken, Instant expiresAt) {
+        boolean usable() {
+            return Instant.now().isBefore(expiresAt.minus(TOKEN_EXPIRY_MARGIN));
+        }
+    }
+}
