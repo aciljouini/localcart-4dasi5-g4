@@ -1,6 +1,7 @@
 package tn.esprit.reviewservice.service;
 
 import org.springframework.stereotype.Service;
+import tn.esprit.reviewservice.client.OrderClient;
 import tn.esprit.reviewservice.dto.*;
 import tn.esprit.reviewservice.entity.Report;
 import tn.esprit.reviewservice.entity.Review;
@@ -10,6 +11,7 @@ import tn.esprit.reviewservice.exception.BadRequestException;
 import tn.esprit.reviewservice.exception.ConflictException;
 import tn.esprit.reviewservice.exception.ForbiddenException;
 import tn.esprit.reviewservice.exception.NotFoundException;
+import tn.esprit.reviewservice.producer.ReviewProducer;
 import tn.esprit.reviewservice.repository.ReportRepository;
 import tn.esprit.reviewservice.repository.ReviewRepository;
 import tn.esprit.reviewservice.repository.SellerReplyRepository;
@@ -28,13 +30,19 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final SellerReplyRepository replyRepository;
     private final ReportRepository reportRepository;
+    private final OrderClient orderClient;
+    private final ReviewProducer reviewProducer;
 
     public ReviewService(ReviewRepository reviewRepository,
                          SellerReplyRepository replyRepository,
-                         ReportRepository reportRepository) {
+                         ReportRepository reportRepository,
+                         OrderClient orderClient,
+                         ReviewProducer reviewProducer) {
         this.reviewRepository = reviewRepository;
         this.replyRepository = replyRepository;
         this.reportRepository = reportRepository;
+        this.orderClient = orderClient;
+        this.reviewProducer = reviewProducer;
     }
 
     // ---------- Review : CRUD ----------
@@ -45,6 +53,12 @@ public class ReviewService {
             throw new ConflictException("A review already exists for order " + req.orderId()
                     + " and product " + req.productId());
         }
+        // SYNCHRONE : MS3 confirme que le client a acheté le produit (403 sinon, 503 si MS3 en panne)
+        Boolean purchased = orderClient.verifyPurchase(req.customerId(), req.productId());
+        if (!Boolean.TRUE.equals(purchased)) {
+            throw new ForbiddenException("Customer " + req.customerId()
+                    + " has not purchased product " + req.productId());
+        }
         Review r = new Review();
         r.setProductId(req.productId());
         r.setCustomerId(req.customerId());
@@ -54,7 +68,21 @@ public class ReviewService {
         r.setComment(req.comment());
         r.setStatus(ReviewStatus.PUBLISHED);
         r.setCreatedAt(Instant.now());
-        return toResponse(reviewRepository.save(r));
+        // Sauvegarde dans MongoDB
+        Review saved = reviewRepository.save(r);
+
+        // ASYNCHRONE : publication de ReviewPosted dans RabbitMQ (MS2 met à jour la note moyenne)
+        String message = "ReviewPosted;reviewId=" + saved.getId()
+                + ";productId=" + saved.getProductId()
+                + ";rating=" + saved.getRating();
+        try {
+            reviewProducer.envoyerReviewPosted(message);
+        } catch (Exception e) {
+            // RabbitMQ arrêté : l'avis reste enregistré, on signale seulement l'échec
+            System.out.println("RabbitMQ indisponible, ReviewPosted non envoyé : " + e.getMessage());
+        }
+
+        return toResponse(saved);
     }
 
     public ReviewResponse get(String id) {
