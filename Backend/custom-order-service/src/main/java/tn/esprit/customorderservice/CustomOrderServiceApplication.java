@@ -1,4 +1,4 @@
-package tn.esprit.paymentservice;
+package tn.esprit.customorderservice;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -6,10 +6,10 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 
 @EnableDiscoveryClient
 @SpringBootApplication
-public class PaymentServiceApplication {
+public class CustomOrderServiceApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(PaymentServiceApplication.class, args);
+		SpringApplication.run(CustomOrderServiceApplication.class, args);
 	}
 
 }

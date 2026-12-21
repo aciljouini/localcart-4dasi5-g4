@@ -1,10 +1,10 @@
-package tn.esprit.paymentservice;
+package tn.esprit.customorderservice;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class PaymentServiceApplicationTests {
+class CustomOrderServiceApplicationTests {
 
 	@Test
 	void contextLoads() {
