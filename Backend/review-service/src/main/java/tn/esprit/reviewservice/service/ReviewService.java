@@ -54,8 +54,8 @@ public class ReviewService {
                     + " and product " + req.productId());
         }
         // SYNCHRONE : MS3 confirme que le client a acheté le produit (403 sinon, 503 si MS3 en panne)
-        Boolean purchased = orderClient.verifyPurchase(req.customerId(), req.productId());
-        if (!Boolean.TRUE.equals(purchased)) {
+        PurchaseVerificationResponse verification = orderClient.verifyPurchase(req.customerId(), req.productId());
+        if (verification == null || !Boolean.TRUE.equals(verification.hasPurchased())) {
             throw new ForbiddenException("Customer " + req.customerId()
                     + " has not purchased product " + req.productId());
         }
