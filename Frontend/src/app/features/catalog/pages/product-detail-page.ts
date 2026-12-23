@@ -14,6 +14,7 @@ import { State } from '../../../shared/ui/state';
 import { UserLink } from '../../../shared/ui/user-link';
 import { Action, Loader } from '../../../shared/util/async-state';
 import { integer } from '../../../shared/util/validators';
+import { ChatService } from '../../chat/services/chat.service';
 import { CartService } from '../../orders/services/cart.service';
 import { ProductReviews } from '../../reviews/components/product-reviews';
 import { Category } from '../models/category.model';
@@ -94,6 +95,11 @@ import { ProductService } from '../services/product.service';
                 <app-icon name="cart" [size]="16" /> Ajouter au panier
               </button>
             </form>
+            @if (p.sellerId !== auth.userId()) {
+              <button type="button" class="btn btn-secondary w-full" [disabled]="action.busy()" (click)="contactSeller(p)">
+                <app-icon name="chat" [size]="16" /> Contacter le vendeur
+              </button>
+            }
           } @else if (!auth.isLoggedIn()) {
             <button type="button" class="btn btn-primary w-full" (click)="auth.login('/catalog/' + p.id)">Se connecter pour acheter</button>
           }
@@ -116,6 +122,7 @@ export class ProductDetailPage {
   private readonly products = inject(ProductService);
   private readonly categoryService = inject(CategoryService);
   private readonly cart = inject(CartService);
+  private readonly chat = inject(ChatService);
   private readonly confirm = inject(ConfirmService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
@@ -174,6 +181,13 @@ export class ProductDetailPage {
       }),
       { success: 'Produit ajouté au panier.' },
     );
+  }
+
+  protected contactSeller(product: Product): void {
+    this.action.run(this.chat.start(product.sellerId), {
+      errors: { 404: "Ce vendeur n'est plus joignable." },
+      done: (conversation) => void this.router.navigate(['/chat'], { queryParams: { conversation: conversation.id } }),
+    });
   }
 
   protected checkStock(event: Event): void {

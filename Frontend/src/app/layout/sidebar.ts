@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
+import { ChatService } from '../features/chat/services/chat.service';
 import { Icon } from '../shared/ui/icon';
 import { NAV } from './nav';
 
@@ -27,13 +28,18 @@ import { NAV } from './nav';
                   routerLinkActive="bg-primary text-white hover:bg-primary"
                   ariaCurrentWhenActive="page"
                   [routerLinkActiveOptions]="item.exact ? exact : { exact: false }"
-                  class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 hover:text-white"
+                  class="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 hover:text-white"
                   [class.justify-center]="collapsed()"
                   [class.ml-6]="item.child && !collapsed()"
                   [attr.title]="collapsed() ? item.label : null"
                   (click)="navigated.emit()"
                 >
                   <app-icon [name]="item.icon" /> <span [class.sr-only]="collapsed()">{{ item.label }}</span>
+                  @if (item.unreadChat && chat.unreadTotal(); as unread) {
+                    <span class="badge bg-accent-700 px-2 text-white" [class]="collapsed() ? 'absolute top-0 right-0' : 'ml-auto'">
+                      {{ unread > 99 ? '99+' : unread }}<span class="sr-only"> messages non lus</span>
+                    </span>
+                  }
                 </a>
               </li>
             }
@@ -45,6 +51,7 @@ import { NAV } from './nav';
 })
 export class Sidebar {
   private readonly auth = inject(AuthService);
+  protected readonly chat = inject(ChatService);
   /** Réduite : icônes seules. */
   readonly collapsed = input(false);
   readonly navigated = output<void>();

@@ -13,6 +13,8 @@ export interface NavItem {
   exact?: boolean;
   /** Sous-entrée : affichée en retrait sous l'entrée précédente. */
   child?: boolean;
+  /** Affiche le nombre de messages de chat non lus. */
+  unreadChat?: boolean;
 }
 
 export const NAV: { label: string; items: NavItem[] }[] = [
@@ -22,7 +24,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { label: 'Accueil', path: '/', icon: 'home', guestOnly: true, exact: true },
       { label: 'Dashboard', path: '/dashboard', icon: 'dashboard' },
       { label: 'Feed', path: '/feed', icon: 'feed' },
-      { label: 'Chat', path: '/chat', icon: 'chat' },
+      { label: 'Chat', path: '/chat', icon: 'chat', unreadChat: true },
     ],
   },
   {

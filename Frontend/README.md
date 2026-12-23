@@ -45,6 +45,7 @@ Rôles du realm : `BUYER`, `SELLER`, `ADMIN`. Un utilisateur sans rôle ne voit 
 | custom-order-service | 8084 | demandes sur mesure |
 | delivery-service | 8087 | livraisons |
 | review-service | 8081 | avis, modération |
+| chat-service | 8086 | chat (Python, voir `Backend/chat-service/README.md`) |
 
 Avec leurs bases : MySQL, PostgreSQL, MongoDB, et RabbitMQ.
 

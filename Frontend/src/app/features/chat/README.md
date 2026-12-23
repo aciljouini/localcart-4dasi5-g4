@@ -1,16 +1,32 @@
 # chat (MSC)
 
-Responsable : **commun à l'équipe**. Backend : pas encore de `chat-service`.
+Responsable : **commun à l'équipe**. Backend : `Backend/chat-service` (Python, port 8086).
 
-## Écran
+## Écrans
 
-- `/chat` : page « En cours de développement »
+- `/chat` : mes conversations à gauche ; à droite, les messages de celle indiquée par `?conversation=<id>`
+- Fiche produit (`/catalog/:id`) : bouton « Contacter le vendeur » pour un `BUYER`
+- Barre latérale : total des messages non lus sur l'entrée « Chat »
 
-## Fonctionnalités prévues
+## Fichiers
 
-- Liste des conversations et compteur de messages non lus
-- Conversation entre acheteur et vendeur, historique paginé
-- Messages en temps réel
-- Ouvrir une conversation depuis un produit ou une commande
+- `services/chat.service.ts` : appels REST et connexion WebSocket unique, ouverte tant que l'utilisateur est connecté
+- `pages/chat-page.ts`, `components/message-bubble.ts` : écran et bulle de message
+- `models/chat.model.ts` : types, fusion des messages, ordre des statuts
 
-La Gateway prévoit déjà `/api/conversations/**` (REST) et `/ws/**` (WebSocket, token accepté dans `?access_token=`). Aucun endpoint n'est appelé aujourd'hui.
+## Endpoints appelés
+
+| Méthode | URL | Usage |
+| --- | --- | --- |
+| POST | `/api/conversations` | contacter un vendeur |
+| GET | `/api/conversations` | liste et compteurs |
+| GET | `/api/conversations/{id}/messages?before=&size=` | historique |
+| PUT | `/api/conversations/{id}/read` | marquer comme lu |
+| WS | `/ws/chat?access_token=` | envoi et réception en direct |
+
+## Comportement
+
+- Reconnexion automatique après 1 s, 2 s, 4 s… (30 s au plus), puis rechargement de la liste et de l'historique ouvert.
+- Le texte saisi n'est effacé que lorsque le serveur confirme l'enregistrement.
+- Un message n'est marqué lu que si la conversation est ouverte et l'onglet visible.
+- chat-service ne connaît que les identifiants Keycloak : l'autre personne s'affiche « Utilisateur 1a2b3c4d », comme ailleurs dans l'application.
