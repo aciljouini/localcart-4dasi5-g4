@@ -1,0 +1,115 @@
+/* Tailwind v4 ne passe pas par Sass : ce fichier reste en CSS pur, chargé avant styles.scss. */
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+
+  /* Couleurs du logo : vert pour les actions et les liens, orange pour les mises en avant. */
+  --color-primary: #098246;
+  --color-primary-50: #effaf4;
+  --color-primary-100: #d3f1e0;
+  --color-primary-700: #076637;
+  --color-accent: #fd5c12;
+  --color-accent-50: #fff2ec;
+  /* Orange foncé : le texte blanc y reste lisible (contraste > 4,5), contrairement à l'orange du logo. */
+  --color-accent-700: #c2410c;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px -8px rgb(15 23 42 / 0.12);
+}
+
+@layer base {
+  body {
+    @apply bg-slate-100 font-sans text-slate-700 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply text-slate-900;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-white shadow-card;
+  }
+  .card-body {
+    @apply p-5;
+  }
+  .card-title {
+    @apply text-base font-semibold text-slate-900;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-accent-700;
+  }
+  .btn-secondary {
+    @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  }
+  .btn-danger {
+    @apply border border-red-200 bg-white text-red-700 hover:bg-red-50;
+  }
+  .btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100;
+  }
+
+  .input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-primary/25 disabled:bg-slate-50 disabled:text-slate-500;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-slate-700;
+  }
+
+  .table-wrap {
+    @apply overflow-x-auto;
+  }
+  .table {
+    @apply w-full text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-slate-200 px-5 py-3 text-xs font-semibold whitespace-nowrap text-slate-500;
+  }
+  .table td {
+    @apply border-b border-slate-100 px-5 py-3 align-middle;
+  }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .table tbody tr {
+    @apply hover:bg-slate-50;
+  }
+  .table .num {
+    @apply text-right tabular-nums;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+
+  .link {
+    @apply font-medium text-primary hover:underline;
+  }
+
+  .tab {
+    @apply rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-200;
+  }
+  .tab-active {
+    @apply bg-slate-900 text-white hover:bg-slate-900;
+  }
+}
