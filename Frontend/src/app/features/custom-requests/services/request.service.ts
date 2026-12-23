@@ -24,20 +24,20 @@ export class RequestService {
     return this.http.get<CustomRequest>(`${this.url}/${id}`);
   }
 
-  create(customerId: string, request: CreateRequest): Observable<CustomRequest> {
-    return this.http.post<CustomRequest>(this.url, request, { params: { customerId } });
+  create(request: CreateRequest): Observable<CustomRequest> {
+    return this.http.post<CustomRequest>(this.url, request);
   }
 
-  update(id: number, customerId: string, request: UpdateRequest): Observable<CustomRequest> {
-    return this.http.put<CustomRequest>(`${this.url}/${id}`, request, { params: { customerId } });
+  update(id: number, request: UpdateRequest): Observable<CustomRequest> {
+    return this.http.put<CustomRequest>(`${this.url}/${id}`, request);
   }
 
-  delete(id: number, customerId: string): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${id}`, { params: { customerId } });
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
   }
 
   /** Accepte un devis et refuse automatiquement les autres devis en attente. */
-  acceptQuote(id: number, quoteId: number, customerId: string): Observable<CustomRequest> {
-    return this.http.post<CustomRequest>(`${this.url}/${id}/accept/${quoteId}`, null, { params: { customerId } });
+  acceptQuote(id: number, quoteId: number): Observable<CustomRequest> {
+    return this.http.post<CustomRequest>(`${this.url}/${id}/accept/${quoteId}`, null);
   }
 }

@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/auth/auth.service';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { Field } from '../../../shared/ui/field';
 import { Icon } from '../../../shared/ui/icon';
@@ -70,7 +69,6 @@ import { OrderService } from '../services/order.service';
   `,
 })
 export class CartPage {
-  private readonly auth = inject(AuthService);
   private readonly carts = inject(CartService);
   private readonly orders = inject(OrderService);
   private readonly router = inject(Router);
@@ -84,11 +82,11 @@ export class CartPage {
   }
 
   protected load(): void {
-    this.cart.run(this.carts.get(this.auth.userId()));
+    this.cart.run(this.carts.get());
   }
 
   protected remove(item: CartItem): void {
-    this.action.run(this.carts.removeItem(this.auth.userId(), item.id), {
+    this.action.run(this.carts.removeItem(item.id), {
       success: 'Article retiré du panier.',
       done: () => this.load(),
       failed: () => this.load(),
@@ -102,7 +100,7 @@ export class CartPage {
       return;
     }
     this.action.run(
-      this.orders.create({ customerId: this.auth.userId(), deliveryAddress: this.address.value.trim() }),
+      this.orders.create({ deliveryAddress: this.address.value.trim() }),
       {
         success: 'Commande créée. Il reste à la payer.',
         errors: {

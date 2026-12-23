@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 
 public record CreateReviewRequest(
         @NotBlank String productId,
-        @NotBlank String customerId,
+        String customerId, // ignoré : voir header X-User-Id
         @NotBlank String sellerId,
         @NotBlank String orderId,
         @NotNull @Min(1) @Max(5) Integer rating,

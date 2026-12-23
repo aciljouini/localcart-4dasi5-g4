@@ -47,21 +47,21 @@ public class ReviewService {
 
     // ---------- Review : CRUD ----------
 
-    public ReviewResponse create(CreateReviewRequest req) {
+    public ReviewResponse create(String customerId, CreateReviewRequest req) {
         // Un avis par achat (orderId + productId)
         if (reviewRepository.existsByOrderIdAndProductId(req.orderId(), req.productId())) {
             throw new ConflictException("A review already exists for order " + req.orderId()
                     + " and product " + req.productId());
         }
         // SYNCHRONE : MS3 confirme que le client a acheté le produit (403 sinon, 503 si MS3 en panne)
-        PurchaseVerificationResponse verification = orderClient.verifyPurchase(req.customerId(), req.productId());
+        PurchaseVerificationResponse verification = orderClient.verifyPurchase(customerId, req.productId());
         if (verification == null || !Boolean.TRUE.equals(verification.hasPurchased())) {
-            throw new ForbiddenException("Customer " + req.customerId()
+            throw new ForbiddenException("Customer " + customerId
                     + " has not purchased product " + req.productId());
         }
         Review r = new Review();
         r.setProductId(req.productId());
-        r.setCustomerId(req.customerId());
+        r.setCustomerId(customerId);
         r.setSellerId(req.sellerId());
         r.setOrderId(req.orderId());
         r.setRating(req.rating());
@@ -97,9 +97,9 @@ public class ReviewService {
         return reviews.stream().map(this::toResponse).toList();
     }
 
-    public ReviewResponse update(String id, UpdateReviewRequest req) {
+    public ReviewResponse update(String id, String customerId, UpdateReviewRequest req) {
         Review r = find(id);
-        if (!r.getCustomerId().equals(req.customerId())) {
+        if (!r.getCustomerId().equals(customerId)) {
             throw new ForbiddenException("Only the author can edit this review");
         }
         if (r.getStatus() == ReviewStatus.HIDDEN) {
@@ -110,8 +110,13 @@ public class ReviewService {
         return toResponse(reviewRepository.save(r));
     }
 
-    public void delete(String id) {
+    /** Réservé à l'auteur de l'avis ou à un ADMIN. */
+    public void delete(String id, String userId, String userRoles) {
         Review r = find(id);
+        boolean admin = userRoles != null && List.of(userRoles.split(",")).contains("ROLE_ADMIN");
+        if (!admin && !r.getCustomerId().equals(userId)) {
+            throw new ForbiddenException("Only the author can delete this review");
+        }
         replyRepository.deleteByReviewId(r.getId());
         reportRepository.deleteByReviewId(r.getId());
         reviewRepository.delete(r);
@@ -138,9 +143,9 @@ public class ReviewService {
 
     // ---------- Réponse vendeur ----------
 
-    public SellerReply reply(String reviewId, ReplyRequest req) {
+    public SellerReply reply(String reviewId, String sellerId, ReplyRequest req) {
         Review r = find(reviewId);
-        if (!r.getSellerId().equals(req.sellerId())) {
+        if (!r.getSellerId().equals(sellerId)) {
             throw new ForbiddenException("Only the seller of this product can reply");
         }
         if (replyRepository.existsByReviewId(reviewId)) {
@@ -148,7 +153,7 @@ public class ReviewService {
         }
         SellerReply reply = new SellerReply();
         reply.setReviewId(reviewId);
-        reply.setSellerId(req.sellerId());
+        reply.setSellerId(sellerId);
         reply.setText(req.text());
         reply.setCreatedAt(Instant.now());
         return replyRepository.save(reply);
@@ -156,17 +161,17 @@ public class ReviewService {
 
     // ---------- Signalement ----------
 
-    public Report report(String reviewId, ReportRequest req) {
+    public Report report(String reviewId, String reporterId, ReportRequest req) {
         Review r = find(reviewId);
-        if (r.getCustomerId().equals(req.reporterId())) {
+        if (r.getCustomerId().equals(reporterId)) {
             throw new BadRequestException("You cannot report your own review");
         }
-        if (reportRepository.existsByReviewIdAndReporterId(reviewId, req.reporterId())) {
+        if (reportRepository.existsByReviewIdAndReporterId(reviewId, reporterId)) {
             throw new ConflictException("You have already reported this review");
         }
         Report report = new Report();
         report.setReviewId(reviewId);
-        report.setReporterId(req.reporterId());
+        report.setReporterId(reporterId);
         report.setReason(req.reason());
         report.setCreatedAt(Instant.now());
         Report saved = reportRepository.save(report);

@@ -139,27 +139,35 @@ public class RequestService {
     }
 
     /**
-     * Récupérer une demande par ID
+     * Récupérer une demande par ID (son client, un SELLER ou un ADMIN)
      */
     @Transactional(readOnly = true)
-    public RequestDTO getRequestById(Long requestId) {
+    public RequestDTO getRequestById(Long requestId, String userId, String userRoles) {
         log.info("Fetching request with ID: {}", requestId);
 
         Request request = requestRepository.findByIdWithAttachmentsAndQuotes(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request not found with ID: " + requestId));
 
+        if (!canSeeAllRequests(userRoles) && !request.getCustomerId().equals(userId)) {
+            throw new UnauthorizedException("You are not authorized to view this request");
+        }
+
         return requestMapper.toDTO(request);
     }
 
     /**
-     * Récupérer toutes les demandes avec pagination et filtres
+     * Récupérer les demandes avec pagination et filtres (un client ne voit que les siennes)
      */
     @Transactional(readOnly = true)
-    public Page<RequestDTO> getAllRequests(RequestStatus status, Pageable pageable) {
+    public Page<RequestDTO> getAllRequests(RequestStatus status, Pageable pageable, String userId, String userRoles) {
         log.info("Fetching all requests with status: {}", status);
 
         Page<Request> requests;
-        if (status != null) {
+        if (!canSeeAllRequests(userRoles)) {
+            requests = status != null
+                    ? requestRepository.findByCustomerIdAndStatus(userId, status, pageable)
+                    : requestRepository.findByCustomerId(userId, pageable);
+        } else if (status != null) {
             requests = requestRepository.findByStatus(status, pageable);
         } else {
             requests = requestRepository.findAll(pageable);
@@ -256,6 +264,17 @@ public class RequestService {
 
         requestRepository.save(request);
         log.info("Request {} updated with orderId: {}", requestId, orderId);
+    }
+
+    /**
+     * Les artisans consultent toutes les demandes pour y répondre ; un ADMIN aussi
+     */
+    private boolean canSeeAllRequests(String userRoles) {
+        if (userRoles == null) {
+            return false;
+        }
+        List<String> roles = List.of(userRoles.split(","));
+        return roles.contains("ROLE_SELLER") || roles.contains("ROLE_ADMIN");
     }
 
     /**

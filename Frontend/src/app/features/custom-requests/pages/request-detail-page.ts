@@ -183,7 +183,7 @@ export class RequestDetailPage {
       confirmLabel: 'Accepter le devis',
     });
     if (answer !== null) {
-      this.action.run(this.requests.acceptQuote(quote.requestId, quote.id, this.auth.userId()), {
+      this.action.run(this.requests.acceptQuote(quote.requestId, quote.id), {
         success: 'Devis accepté.',
         done: () => this.load(),
         failed: () => this.load(),
@@ -199,7 +199,7 @@ export class RequestDetailPage {
       danger: true,
     });
     if (answer !== null) {
-      this.action.run(this.requests.delete(Number(this.id()), this.auth.userId()), {
+      this.action.run(this.requests.delete(Number(this.id())), {
         success: 'Demande annulée.',
         done: () => void this.router.navigate(['/requests']),
       });

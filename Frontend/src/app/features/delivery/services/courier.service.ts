@@ -26,7 +26,6 @@ export class CourierService {
     return this.http.put<Courier>(`${this.url}/${id}`, request);
   }
 
-  /** PATCH n'est pas encore dans les méthodes CORS autorisées par la Gateway (voir README). */
   setAvailability(id: number, available: boolean): Observable<Courier> {
     return this.http.patch<Courier>(`${this.url}/${id}/availability`, null, { params: { available } });
   }

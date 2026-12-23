@@ -33,10 +33,11 @@ public class PaymentController {
                           "Change automatiquement Order.status à CONFIRMED si paiement réussi."
     )
     public ResponseEntity<PaymentResponse> processPayment(
+            @RequestHeader("X-User-Id") String userId,
             @Parameter(description = "ID de la commande") @PathVariable Long orderId,
             @Valid @RequestBody PaymentRequest request) {
         log.info("POST /orders/{}/pay - Processing payment with method {}", orderId, request.getMethod());
-        PaymentResponse response = paymentService.processPayment(orderId, request);
+        PaymentResponse response = paymentService.processPayment(orderId, request, userId);
         
         // Retourner 201 si nouveau paiement créé, 200 si paiement existant retourné (idempotence)
         HttpStatus status = response.getStatus().name().equals("PENDING") || 
@@ -52,9 +53,11 @@ public class PaymentController {
             description = "Retourne les détails du paiement associé à une commande"
     )
     public ResponseEntity<PaymentResponse> getPayment(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @Parameter(description = "ID de la commande") @PathVariable Long orderId) {
         log.info("GET /orders/{}/payment - Fetching payment", orderId);
-        PaymentResponse response = paymentService.getPaymentByOrderId(orderId);
+        PaymentResponse response = paymentService.getPaymentByOrderId(orderId, userId, userRoles);
         return ResponseEntity.ok(response);
     }
 
@@ -64,10 +67,12 @@ public class PaymentController {
             description = "Rembourse un paiement COMPLETED. Change Payment.status à REFUNDED."
     )
     public ResponseEntity<Void> refundPayment(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @Parameter(description = "ID de la commande") @PathVariable Long orderId,
             @Valid @RequestBody RefundRequest request) {
         log.info("POST /orders/{}/refund - Refunding payment: {}", orderId, request.getReason());
-        paymentService.refundPayment(orderId, request.getReason());
+        paymentService.refundPayment(orderId, request.getReason(), userId, userRoles);
         return ResponseEntity.noContent().build();
     }
 }

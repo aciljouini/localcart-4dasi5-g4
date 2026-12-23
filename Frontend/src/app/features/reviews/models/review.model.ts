@@ -42,7 +42,6 @@ export interface RatingSummary {
 
 export interface CreateReviewRequest {
   productId: string;
-  customerId: string;
   sellerId: string;
   orderId: string;
   rating: number;
@@ -50,7 +49,6 @@ export interface CreateReviewRequest {
 }
 
 export interface UpdateReviewRequest {
-  customerId: string;
   rating: number;
   comment: string | null;
 }

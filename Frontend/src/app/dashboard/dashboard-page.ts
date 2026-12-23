@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { Product, ProductPage } from '../features/catalog/models/product.model';
+import { ProductRef } from '../features/catalog/components/product-ref';
 import { ProductService } from '../features/catalog/services/product.service';
 import { ORDER_STATUS, Order } from '../features/orders/models/order.model';
 import { OrderService } from '../features/orders/services/order.service';
@@ -15,6 +16,7 @@ import { PostService } from '../features/user-social/services/post.service';
 import { MoneyPipe } from '../shared/pipes/money.pipe';
 import { Badge } from '../shared/ui/badge';
 import { PageHeader } from '../shared/ui/page-header';
+import { Stars } from '../shared/ui/stars';
 import { State } from '../shared/ui/state';
 import { UserLink } from '../shared/ui/user-link';
 import { Loader } from '../shared/util/async-state';
@@ -26,7 +28,7 @@ const LOW_STOCK = 5;
 /** Chaque carte charge son propre service : une panne n'empêche pas les autres de s'afficher. */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [DatePipe, RouterLink, MoneyPipe, Badge, PageHeader, State, UserLink, KpiCard],
+  imports: [DatePipe, RouterLink, MoneyPipe, Badge, PageHeader, ProductRef, Stars, State, UserLink, KpiCard],
   template: `
     <app-page-header [heading]="'Bonjour ' + auth.username()" subtitle="Votre activité sur LocalCart" />
 
@@ -105,6 +107,26 @@ const LOW_STOCK = 5;
           }
         </ul>
       </section>
+
+      <section class="card">
+        <div class="flex items-center justify-between px-5 pt-5 pb-2">
+          <h2 class="card-title">Derniers avis</h2>
+          <a class="link text-sm" routerLink="/reviews">Avis & Notes</a>
+        </div>
+        <app-state [loader]="reviews" [empty]="reviews.data()?.length === 0 ? 'Aucun avis pour le moment.' : ''" icon="star" (retry)="loadReviews()" />
+        <ul class="divide-y divide-slate-100">
+          @for (review of latestReviews(); track review.id) {
+            <li class="px-5 py-3 text-sm">
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <app-stars [value]="review.rating" [size]="14" />
+                <app-product-ref [id]="review.productId" />
+                <span class="ml-auto text-xs text-slate-500">{{ review.createdAt | date: 'd MMM y' }}</span>
+              </p>
+              <p class="mt-1 line-clamp-2 break-words">{{ review.comment || 'Sans commentaire' }}</p>
+            </li>
+          }
+        </ul>
+      </section>
     </div>
   `,
 })
@@ -127,6 +149,7 @@ export class DashboardPage {
   protected readonly ownProducts = new Loader<Product[]>();
   protected readonly catalog = new Loader<ProductPage>();
   protected readonly reported = new Loader<Review[]>();
+  protected readonly reviews = new Loader<Review[]>();
 
   /** Aucun endpoint ne compte les publications d'un auteur : on les compte dans la première page du feed. */
   protected readonly myPosts = computed(
@@ -136,6 +159,8 @@ export class DashboardPage {
     this.feed.data()?.nextCursor != null ? `parmi les ${FEED_SIZE} dernières du feed` : '',
   );
   protected readonly latestPosts = computed(() => this.feed.data()?.items.slice(0, 5) ?? []);
+  /** Le backend trie déjà du plus récent au plus ancien. */
+  protected readonly latestReviews = computed(() => this.reviews.data()?.slice(0, 3) ?? []);
   protected readonly recentOrders = computed(() => this.orders.data()?.slice(0, 5) ?? []);
   protected readonly toPay = computed(
     () => this.orders.data()?.filter((o) => o.status === 'PENDING_PAYMENT').length ?? 0,
@@ -149,6 +174,7 @@ export class DashboardPage {
 
   constructor() {
     this.loadFeed();
+    this.loadReviews();
     this.followers.run(this.followService.allFollowers(this.auth.userId()));
     if (this.isBuyer) {
       this.loadOrders();
@@ -167,8 +193,12 @@ export class DashboardPage {
     this.feed.run(this.postService.feed(null, FEED_SIZE));
   }
 
+  protected loadReviews(): void {
+    this.reviews.run(this.reviewService.list('PUBLISHED'));
+  }
+
   protected loadOrders(): void {
-    this.orders.run(this.orderService.listByCustomer(this.auth.userId()));
+    this.orders.run(this.orderService.listMine());
   }
 
   protected loadOwnProducts(): void {

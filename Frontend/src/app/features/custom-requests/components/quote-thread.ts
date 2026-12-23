@@ -74,7 +74,7 @@ export class QuoteThread {
     if (this.content.invalid || !type) {
       return;
     }
-    this.action.run(this.quotes.sendMessage(this.quote().id, this.auth.userId(), type, this.content.value.trim()), {
+    this.action.run(this.quotes.sendMessage(this.quote().id, type, this.content.value.trim()), {
       done: (message) => {
         this.messages.data.update((list) => [...(list ?? []), message]);
         this.content.reset();

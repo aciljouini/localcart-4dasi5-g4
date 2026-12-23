@@ -9,11 +9,11 @@ import java.util.List;
 
 public interface OrderService {
 
-    /** Crée une commande depuis le panier. Appelle MS2 avant toute écriture. */
-    OrderResponse createOrder(CreateOrderRequest request);
+    /** Crée une commande depuis le panier du client. Appelle MS2 avant toute écriture. */
+    OrderResponse createOrder(String customerId, CreateOrderRequest request);
 
-    /** Récupère une commande par son ID. */
-    OrderResponse getOrderById(Long orderId);
+    /** Récupère une commande par son ID (client, vendeur de la commande ou ADMIN). */
+    OrderResponse getOrderById(Long orderId, String userId, String userRoles);
 
     /** Liste les commandes d'un client triées par date décroissante. */
     List<OrderResponse> getOrdersByCustomer(String customerId);
@@ -21,11 +21,15 @@ public interface OrderService {
     /**
      * Change le statut d'une commande (transitions restreintes).
      * CONFIRMED n'est accessible que via /pay.
+     * Réservé à un vendeur de la commande ou à un ADMIN.
      */
-    OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request);
+    OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request, String userId, String userRoles);
 
-    /** Annule une commande ; déclenche un remboursement si paiement COMPLETED. */
-    void cancelOrder(Long orderId, String reason);
+    /**
+     * Annule une commande ; déclenche un remboursement si paiement COMPLETED.
+     * Réservé au client, à un vendeur de la commande ou à un ADMIN.
+     */
+    void cancelOrder(Long orderId, String reason, String userId, String userRoles);
 
     /**
      * Vérifie si un client a acheté un produit (commandes CONFIRMED/SHIPPED/DELIVERED).

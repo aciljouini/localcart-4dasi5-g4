@@ -32,10 +32,10 @@ public class ApiGatewayApplication {
 				.route("order-service", r -> r.path("/cart/**", "/orders/**")
 						.uri("lb://order-service"))
 				// MS4 - custom-order-service
-				.route("custom-order-service", r -> r.path("/api/requests/**", "/api/quotes/**")
+				.route("custom-order-service", r -> r.path("/api/requests/**", "/api/quotes/**", "/api/artisan/**")
 						.uri("lb://custom-order-service"))
 				// MS5 - delivery-service
-				.route("delivery-service", r -> r.path("/api/deliveries/**")
+				.route("delivery-service", r -> r.path("/deliveries/**", "/couriers/**", "/zones/**")
 						.uri("lb://delivery-service"))
 				// MSC - chat-service (REST)
 				.route("chat-service", r -> r.path("/api/conversations/**")

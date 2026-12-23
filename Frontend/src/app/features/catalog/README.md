@@ -18,4 +18,3 @@ Responsable : **Lobna**. Backend : `catalog-service`.
 
 - `GET /products` ne filtre pas par vendeur : `/catalog/manage` charge tout le catalogue puis filtre.
 - Filtrer sur une catégorie n'inclut pas ses sous-catégories.
-- Le backend ne vérifie pas que le vendeur modifie son propre produit ; seul le front l'empêche.

@@ -11,10 +11,10 @@ export class ProductReviewService {
   private readonly url = `${environment.apiUrl}/products`;
 
   reviews(productId: string): Observable<Review[]> {
-    return this.http.get<Review[]>(`${this.url}/${productId}/reviews`);
+    return this.http.get<Review[]>(`${this.url}/${encodeURIComponent(productId)}/reviews`);
   }
 
   rating(productId: string): Observable<RatingSummary> {
-    return this.http.get<RatingSummary>(`${this.url}/${productId}/rating`);
+    return this.http.get<RatingSummary>(`${this.url}/${encodeURIComponent(productId)}/rating`);
   }
 }

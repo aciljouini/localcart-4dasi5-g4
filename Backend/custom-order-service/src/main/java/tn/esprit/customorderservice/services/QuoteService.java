@@ -86,20 +86,21 @@ public class QuoteService {
     }
 
     /**
-     * Récupérer tous les devis d'une demande
+     * Récupérer les devis d'une demande : tous pour son client ou un ADMIN, le sien pour un artisan
      */
     @Transactional(readOnly = true)
-    public List<QuoteDTO> getQuotesForRequest(Long requestId) {
+    public List<QuoteDTO> getQuotesForRequest(Long requestId, String userId, String userRoles) {
         log.info("Fetching quotes for request: {}", requestId);
 
         // Vérifier que la demande existe
-        if (!requestRepository.existsById(requestId)) {
-            throw new ResourceNotFoundException("Request not found with ID: " + requestId);
-        }
+        Request request = requestRepository.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Request not found with ID: " + requestId));
+        boolean seesAllQuotes = isAdmin(userRoles) || request.getCustomerId().equals(userId);
 
         List<Quote> quotes = quoteRepository.findByRequestIdWithMessagesOrderByCreatedAtDesc(requestId);
 
         return quotes.stream()
+                .filter(quote -> seesAllQuotes || quote.getArtisanId().equals(userId))
                 .map(quoteMapper::toDTO)
                 .collect(Collectors.toList());
     }
@@ -108,11 +109,12 @@ public class QuoteService {
      * Récupérer un devis par ID
      */
     @Transactional(readOnly = true)
-    public QuoteDTO getQuoteById(Long quoteId) {
+    public QuoteDTO getQuoteById(Long quoteId, String userId, String userRoles) {
         log.info("Fetching quote with ID: {}", quoteId);
 
         Quote quote = quoteRepository.findByIdWithMessages(quoteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quote not found with ID: " + quoteId));
+        checkCanView(quote, userId, userRoles);
 
         return quoteMapper.toDTO(quote);
     }
@@ -164,13 +166,13 @@ public class QuoteService {
      * Récupérer tous les messages d'un devis
      */
     @Transactional(readOnly = true)
-    public List<QuoteMessageDTO> getMessages(Long quoteId) {
+    public List<QuoteMessageDTO> getMessages(Long quoteId, String userId, String userRoles) {
         log.info("Fetching messages for quote: {}", quoteId);
 
         // Vérifier que le devis existe
-        if (!quoteRepository.existsById(quoteId)) {
-            throw new ResourceNotFoundException("Quote not found with ID: " + quoteId);
-        }
+        Quote quote = quoteRepository.findById(quoteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Quote not found with ID: " + quoteId));
+        checkCanView(quote, userId, userRoles);
 
         List<QuoteMessage> messages = quoteMessageRepository.findByQuoteIdOrderBySentAtAsc(quoteId);
 
@@ -205,5 +207,20 @@ public class QuoteService {
         return quotes.stream()
                 .map(quoteMapper::toDTO)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Un devis n'est visible que par le client de la demande, son artisan ou un ADMIN
+     */
+    private void checkCanView(Quote quote, String userId, String userRoles) {
+        if (!isAdmin(userRoles)
+                && !quote.getArtisanId().equals(userId)
+                && !quote.getRequest().getCustomerId().equals(userId)) {
+            throw new UnauthorizedException("You are not authorized to view this quote");
+        }
+    }
+
+    private boolean isAdmin(String userRoles) {
+        return userRoles != null && List.of(userRoles.split(",")).contains("ROLE_ADMIN");
     }
 }

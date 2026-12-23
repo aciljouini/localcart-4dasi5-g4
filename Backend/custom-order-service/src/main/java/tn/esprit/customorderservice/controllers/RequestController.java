@@ -43,29 +43,31 @@ public class RequestController {
     })
     public ResponseEntity<RequestDTO> createRequest(
             @Valid @RequestBody CreateRequestDTO createRequestDTO,
-            @RequestParam String customerId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to create custom request by customer: {}", customerId);
+        log.info("REST request to create custom request by customer: {}", userId);
 
-        RequestDTO createdRequest = requestService.createRequest(createRequestDTO, customerId);
+        RequestDTO createdRequest = requestService.createRequest(createRequestDTO, userId);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(createdRequest);
     }
 
     @GetMapping
     @Operation(summary = "Récupérer toutes les demandes",
-            description = "Récupère toutes les demandes avec pagination et filtrage optionnel par statut")
+            description = "Récupère les demandes avec pagination et filtrage optionnel par statut : toutes pour un SELLER ou un ADMIN, les siennes pour un client")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Liste des demandes récupérée avec succès")
     })
     public ResponseEntity<Page<RequestDTO>> getAllRequests(
             @Parameter(description = "Filtrer par statut")
             @RequestParam(required = false) RequestStatus status,
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
 
         log.info("REST request to get all requests with status: {}", status);
 
-        Page<RequestDTO> requests = requestService.getAllRequests(status, pageable);
+        Page<RequestDTO> requests = requestService.getAllRequests(status, pageable, userId, userRoles);
 
         return ResponseEntity.ok(requests);
     }
@@ -76,14 +78,17 @@ public class RequestController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Demande trouvée",
                     content = @Content(schema = @Schema(implementation = RequestDTO.class))),
+            @ApiResponse(responseCode = "403", description = "Demande d'un autre client"),
             @ApiResponse(responseCode = "404", description = "Demande non trouvée")
     })
     public ResponseEntity<RequestDTO> getRequestById(
-            @Parameter(description = "ID de la demande") @PathVariable Long id) {
+            @Parameter(description = "ID de la demande") @PathVariable Long id,
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
 
         log.info("REST request to get request: {}", id);
 
-        RequestDTO request = requestService.getRequestById(id);
+        RequestDTO request = requestService.getRequestById(id, userId, userRoles);
 
         return ResponseEntity.ok(request);
     }
@@ -101,11 +106,11 @@ public class RequestController {
     public ResponseEntity<RequestDTO> updateRequest(
             @Parameter(description = "ID de la demande") @PathVariable Long id,
             @Valid @RequestBody UpdateRequestDTO updateRequestDTO,
-            @RequestParam String customerId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to update request {} by customer: {}", id, customerId);
+        log.info("REST request to update request {} by customer: {}", id, userId);
 
-        RequestDTO updatedRequest = requestService.updateRequest(id, updateRequestDTO, customerId);
+        RequestDTO updatedRequest = requestService.updateRequest(id, updateRequestDTO, userId);
 
         return ResponseEntity.ok(updatedRequest);
     }
@@ -121,11 +126,11 @@ public class RequestController {
     })
     public ResponseEntity<Void> deleteRequest(
             @Parameter(description = "ID de la demande") @PathVariable Long id,
-            @RequestParam String customerId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to delete request {} by customer: {}", id, customerId);
+        log.info("REST request to delete request {} by customer: {}", id, userId);
 
-        requestService.deleteRequest(id, customerId);
+        requestService.deleteRequest(id, userId);
 
         return ResponseEntity.noContent().build();
     }
@@ -143,27 +148,27 @@ public class RequestController {
     public ResponseEntity<RequestDTO> acceptQuote(
             @Parameter(description = "ID de la demande") @PathVariable Long id,
             @Parameter(description = "ID du devis à accepter") @PathVariable Long quoteId,
-            @RequestParam String customerId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to accept quote {} for request {} by customer: {}", quoteId, id, customerId);
+        log.info("REST request to accept quote {} for request {} by customer: {}", quoteId, id, userId);
 
-        RequestDTO acceptedRequest = requestService.acceptQuote(id, quoteId, customerId);
+        RequestDTO acceptedRequest = requestService.acceptQuote(id, quoteId, userId);
 
         return ResponseEntity.ok(acceptedRequest);
     }
 
     @GetMapping("/customer/{customerId}")
-    @Operation(summary = "Récupérer les demandes d'un client",
-            description = "Récupère toutes les demandes d'un client spécifique")
+    @Operation(summary = "Récupérer mes demandes",
+            description = "Récupère toutes les demandes du client connecté (l'ID du chemin est ignoré)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Liste des demandes du client récupérée avec succès")
     })
     public ResponseEntity<List<RequestDTO>> getRequestsByCustomer(
-            @Parameter(description = "ID du client") @PathVariable String customerId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to get requests for customer: {}", customerId);
+        log.info("REST request to get requests for customer: {}", userId);
 
-        List<RequestDTO> requests = requestService.getRequestsByCustomer(customerId);
+        List<RequestDTO> requests = requestService.getRequestsByCustomer(userId);
 
         return ResponseEntity.ok(requests);
     }

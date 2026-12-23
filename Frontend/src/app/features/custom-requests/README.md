@@ -2,11 +2,9 @@
 
 Responsable : **Nouha**. Backend : `custom-order-service`. Les controllers existent, les écrans suivent leurs DTO.
 
-> Injoignable via la Gateway tant que `server.servlet.context-path=/customOrder` est présent, et `/api/artisan/**` n'est pas routé. Voir `Frontend/README.md`.
-
 ## Écrans
 
-- `/requests` : mes demandes (BUYER), toutes les demandes avec filtre par statut, mes devis (SELLER), publication d'une demande (BUYER)
+- `/requests` : mes demandes (BUYER), toutes les demandes avec filtre par statut (SELLER, ADMIN), mes devis (SELLER), publication d'une demande (BUYER)
 - `/requests/:id` : détail, modification et annulation (client), envoi d'un devis (SELLER), messages, acceptation d'un devis (client)
 
 ## Endpoints

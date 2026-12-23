@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import tn.esprit.catalogservice.dto.ProductRequest;
 import tn.esprit.catalogservice.dto.StockCheckResponse;
 import tn.esprit.catalogservice.exception.ConflictException;
+import tn.esprit.catalogservice.exception.ForbiddenException;
 import tn.esprit.catalogservice.exception.NotFoundException;
 import tn.esprit.catalogservice.messaging.CatalogEventPublisher;
 import tn.esprit.catalogservice.model.Product;
@@ -58,10 +59,10 @@ public class ProductService {
                 .orElseThrow(() -> new NotFoundException("Produit introuvable: " + id));
     }
 
-    public Product create(ProductRequest req) {
+    public Product create(String sellerId, ProductRequest req) {
         checkCategory(req.categoryId());
         Product p = new Product();
-        p.setSellerId(req.sellerId());
+        p.setSellerId(sellerId);
         apply(p, req);
         p.setActive(true);
         Product saved = repository.save(p);
@@ -69,8 +70,9 @@ public class ProductService {
         return saved;
     }
 
-    public Product update(String id, ProductRequest req) {
+    public Product update(String id, ProductRequest req, String userId, String userRoles) {
         Product p = getById(id);
+        checkOwner(p, userId, userRoles);
         checkCategory(req.categoryId());
         apply(p, req);
         Product saved = repository.save(p);
@@ -79,8 +81,9 @@ public class ProductService {
     }
 
     /** DELETE = désactivation (active = false) -> ProductUpdated avec active=false */
-    public void deactivate(String id) {
+    public void deactivate(String id, String userId, String userRoles) {
         Product p = getById(id);
+        checkOwner(p, userId, userRoles);
         p.setActive(false);
         Product saved = repository.save(p);
         publisher.publishProductUpdated(saved, categoryService.findName(saved.getCategoryId()));   // ASYNC
@@ -93,6 +96,14 @@ public class ProductService {
             throw new ConflictException("Stock insuffisant (disponible: " + p.getStock() + ")");
         }
         return new StockCheckResponse(p.getPrice(), true);
+    }
+
+    /** Seul le vendeur du produit (ou un ADMIN) peut le modifier ou le supprimer. */
+    private void checkOwner(Product p, String userId, String userRoles) {
+        boolean admin = userRoles != null && List.of(userRoles.split(",")).contains("ROLE_ADMIN");
+        if (!admin && !userId.equals(p.getSellerId())) {
+            throw new ForbiddenException("Ce produit appartient à un autre vendeur");
+        }
     }
 
     private void checkCategory(String categoryId) {

@@ -4,6 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record ReportRequest(
-        @NotBlank String reporterId,
+        String reporterId, // ignoré : voir header X-User-Id
         @NotBlank @Size(max = 500) String reason) {
 }

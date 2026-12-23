@@ -167,7 +167,6 @@ export class ProductDetailPage {
     }
     this.action.run(
       this.cart.addItem({
-        customerId: this.auth.userId(),
         productId: product.id,
         sellerId: product.sellerId,
         quantity: this.quantity.value!,

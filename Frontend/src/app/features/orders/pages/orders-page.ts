@@ -75,7 +75,7 @@ export class OrdersPage {
   }
 
   protected load(): void {
-    this.orders.run(this.service.listByCustomer(this.auth.userId()));
+    this.orders.run(this.service.listMine());
   }
 
   protected open(event: Event): void {

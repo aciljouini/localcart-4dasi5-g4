@@ -54,9 +54,11 @@ public class OrderController {
         @ApiResponse(responseCode = "503", description = "Catalogue indisponible",
                      content = @Content(schema = @Schema(implementation = Map.class)))
     })
-    public ResponseEntity<OrderResponse> createOrder(@Valid @RequestBody CreateOrderRequest request) {
-        log.info("POST /orders — customer={}", request.getCustomerId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createOrder(request));
+    public ResponseEntity<OrderResponse> createOrder(
+            @RequestHeader("X-User-Id") String userId,
+            @Valid @RequestBody CreateOrderRequest request) {
+        log.info("POST /orders — customer={}", userId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createOrder(userId, request));
     }
 
     // ------------------------------------------------------------------
@@ -64,18 +66,21 @@ public class OrderController {
     // ------------------------------------------------------------------
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer une commande par ID")
-    public ResponseEntity<OrderResponse> getOrderById(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.getOrderById(id));
+    public ResponseEntity<OrderResponse> getOrderById(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(orderService.getOrderById(id, userId, userRoles));
     }
 
     // ------------------------------------------------------------------
-    // GET /orders?customerId=
+    // GET /orders
     // ------------------------------------------------------------------
     @GetMapping
-    @Operation(summary = "Lister les commandes d'un client")
+    @Operation(summary = "Lister mes commandes")
     public ResponseEntity<List<OrderResponse>> getOrdersByCustomer(
-            @Parameter(description = "ID du client (String)") @RequestParam String customerId) {
-        return ResponseEntity.ok(orderService.getOrdersByCustomer(customerId));
+            @RequestHeader("X-User-Id") String userId) {
+        return ResponseEntity.ok(orderService.getOrdersByCustomer(userId));
     }
 
     // ------------------------------------------------------------------
@@ -93,10 +98,12 @@ public class OrderController {
             """
     )
     public ResponseEntity<OrderResponse> updateOrderStatus(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @PathVariable Long id,
             @Valid @RequestBody UpdateOrderStatusRequest request) {
         log.info("PUT /orders/{}/status — {}", id, request.getStatus());
-        return ResponseEntity.ok(orderService.updateOrderStatus(id, request));
+        return ResponseEntity.ok(orderService.updateOrderStatus(id, request, userId, userRoles));
     }
 
     // ------------------------------------------------------------------
@@ -109,13 +116,15 @@ public class OrderController {
                       "Si un paiement COMPLETED existe, le remboursement est déclenché automatiquement."
     )
     public ResponseEntity<Void> cancelOrder(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body) {
         String reason = (body != null && body.get("reason") != null)
                 ? body.get("reason")
                 : "Annulation demandée par le client";
         log.info("POST /orders/{}/cancel — reason={}", id, reason);
-        orderService.cancelOrder(id, reason);
+        orderService.cancelOrder(id, reason, userId, userRoles);
         return ResponseEntity.noContent().build();
     }
 

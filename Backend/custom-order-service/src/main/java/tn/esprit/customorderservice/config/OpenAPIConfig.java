@@ -19,7 +19,7 @@ public class OpenAPIConfig {
     @Bean
     public OpenAPI customOrderServiceAPI() {
         Server devServer = new Server();
-        devServer.setUrl("http://localhost:8084/customOrder");
+        devServer.setUrl("http://localhost:8084");
         devServer.setDescription("Serveur de développement");
         
         Contact contact = new Contact();

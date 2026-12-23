@@ -2,8 +2,6 @@
 
 Responsable : **Souha**. Backend : `delivery-service`.
 
-> Injoignable via la Gateway tant qu'elle ne route pas `/deliveries/**`, `/couriers/**` et `/zones/**`. Le changement de disponibilité demande aussi `PATCH` dans les méthodes CORS. Voir `Frontend/README.md`.
-
 ## Écrans
 
 - `/deliveries` : toutes (ADMIN), ses expéditions (SELLER), celles de ses 20 dernières commandes payées (BUYER), recherche par commande

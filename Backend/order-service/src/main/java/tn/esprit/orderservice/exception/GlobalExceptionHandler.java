@@ -38,6 +38,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
+    /** 403 - L'utilisateur n'a pas accès à cette commande. */
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleForbidden(ForbiddenException ex) {
+        ErrorResponse error = ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.FORBIDDEN.value())
+                .error("Forbidden")
+                .message(ex.getMessage())
+                .build();
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
     /** 404 - Produit inconnu dans MS2. */
     @ExceptionHandler(CatalogServiceException.ProductNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleProductNotFound(CatalogServiceException.ProductNotFoundException ex) {

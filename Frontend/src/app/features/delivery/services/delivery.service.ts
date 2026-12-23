@@ -12,7 +12,7 @@ import {
   TrackingHistory,
 } from '../models/delivery.model';
 
-/** delivery-service : DeliveryController (/deliveries). Voir le README pour la route Gateway manquante. */
+/** delivery-service : DeliveryController (/deliveries). */
 @Injectable({ providedIn: 'root' })
 export class DeliveryService {
   private readonly http = inject(HttpClient);
@@ -34,8 +34,9 @@ export class DeliveryService {
     return this.http.get<Delivery[]>(`${this.url}/order/${encodeURIComponent(orderId)}`);
   }
 
-  listBySeller(sellerId: string): Observable<Delivery[]> {
-    return this.http.get<Delivery[]>(`${this.url}/seller`, { params: { sellerId } });
+  /** Livraisons dont l'utilisateur connecté est le vendeur. */
+  listMineAsSeller(): Observable<Delivery[]> {
+    return this.http.get<Delivery[]>(`${this.url}/seller`);
   }
 
   tracking(id: number | string): Observable<TrackingHistory> {

@@ -20,60 +20,78 @@ public class DeliveryController {
     // ── Create ──────────────────────────────────────────────────────────────
 
     @PostMapping
-    public ResponseEntity<DeliveryResponse> create(@Valid @RequestBody DeliveryRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(deliveryService.create(request));
+    public ResponseEntity<DeliveryResponse> create(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+            @Valid @RequestBody DeliveryRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(deliveryService.create(request, userId, userRoles));
     }
 
     // ── Read ────────────────────────────────────────────────────────────────
 
     /** GET /deliveries — all (ADMIN) */
     @GetMapping
-    public ResponseEntity<List<DeliveryResponse>> findAll() {
-        return ResponseEntity.ok(deliveryService.findAll());
+    public ResponseEntity<List<DeliveryResponse>> findAll(
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
+        return ResponseEntity.ok(deliveryService.findAll(userRoles));
     }
 
-    /** GET /deliveries/{id} */
+    /** GET /deliveries/{id} — its CUSTOMER, its SELLER, ADMIN */
     @GetMapping("/{id}")
-    public ResponseEntity<DeliveryResponse> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(deliveryService.findById(id));
+    public ResponseEntity<DeliveryResponse> findById(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(deliveryService.findById(id, userId, userRoles));
     }
 
     /** GET /deliveries/order/{orderId} — CUSTOMER, SELLER, ADMIN */
     @GetMapping("/order/{orderId}")
-    public ResponseEntity<List<DeliveryResponse>> findByOrder(@PathVariable String orderId) {
-        return ResponseEntity.ok(deliveryService.findByOrderId(orderId));
+    public ResponseEntity<List<DeliveryResponse>> findByOrder(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+            @PathVariable String orderId) {
+        return ResponseEntity.ok(deliveryService.findByOrderId(orderId, userId, userRoles));
     }
 
     /** GET /deliveries/seller — SELLER sees their own deliveries */
     @GetMapping("/seller")
-    public ResponseEntity<List<DeliveryResponse>> findBySeller(@RequestParam String sellerId) {
-        return ResponseEntity.ok(deliveryService.findBySeller(sellerId));
+    public ResponseEntity<List<DeliveryResponse>> findBySeller(
+            @RequestHeader("X-User-Id") String userId) {
+        return ResponseEntity.ok(deliveryService.findBySeller(userId));
     }
 
     /** GET /deliveries/{id}/tracking — tracking history */
     @GetMapping("/{id}/tracking")
-    public ResponseEntity<TrackingHistoryResponse> tracking(@PathVariable Long id) {
-        return ResponseEntity.ok(deliveryService.getTracking(id));
+    public ResponseEntity<TrackingHistoryResponse> tracking(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(deliveryService.getTracking(id, userId, userRoles));
     }
 
     // ── Assign courier ──────────────────────────────────────────────────────
 
-    /** PUT /deliveries/{id}/assign — ADMIN */
+    /** PUT /deliveries/{id}/assign — its SELLER, ADMIN */
     @PutMapping("/{id}/assign")
     public ResponseEntity<DeliveryResponse> assign(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @PathVariable Long id,
             @Valid @RequestBody AssignCourierRequest request) {
-        return ResponseEntity.ok(deliveryService.assignCourier(id, request));
+        return ResponseEntity.ok(deliveryService.assignCourier(id, request, userId, userRoles));
     }
 
     // ── Update status ───────────────────────────────────────────────────────
 
-    /** PUT /deliveries/{id}/status — SELLER (PICKED_UP), ADMIN */
+    /** PUT /deliveries/{id}/status — its SELLER, ADMIN */
     @PutMapping("/{id}/status")
     public ResponseEntity<DeliveryResponse> updateStatus(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @PathVariable Long id,
             @Valid @RequestBody StatusUpdateRequest request) {
-        return ResponseEntity.ok(deliveryService.updateStatus(id, request));
+        return ResponseEntity.ok(deliveryService.updateStatus(id, request, userId, userRoles));
     }
 
     // ── Quote ───────────────────────────────────────────────────────────────
@@ -86,9 +104,12 @@ public class DeliveryController {
 
     // ── Delete ──────────────────────────────────────────────────────────────
 
+    /** DELETE /deliveries/{id} — ADMIN */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        deliveryService.delete(id);
+    public ResponseEntity<Void> delete(
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+            @PathVariable Long id) {
+        deliveryService.delete(id, userRoles);
         return ResponseEntity.noContent().build();
     }
 }

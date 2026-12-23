@@ -113,10 +113,10 @@ export class DeliveriesPage {
       return this.service.list();
     }
     if (this.canManage) {
-      return this.service.listBySeller(me);
+      return this.service.listMineAsSeller();
     }
     // Pas d'endpoint « livraisons d'un client » : on passe par ses commandes payées.
-    return this.orders.listByCustomer(me).pipe(
+    return this.orders.listMine().pipe(
       map((orders) => orders.filter((o) => o.confirmedAt).slice(0, BUYER_ORDERS)),
       switchMap((orders) =>
         orders.length ? forkJoin(orders.map((o) => this.service.listByOrder(String(o.id)))) : of([]),

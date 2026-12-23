@@ -18,8 +18,9 @@ export class OrderService {
     return this.http.get<Order>(`${this.url}/${id}`);
   }
 
-  listByCustomer(customerId: string): Observable<Order[]> {
-    return this.http.get<Order[]>(this.url, { params: { customerId } });
+  /** Commandes de l'utilisateur connecté. */
+  listMine(): Observable<Order[]> {
+    return this.http.get<Order[]>(this.url);
   }
 
   updateStatus(id: number, request: UpdateOrderStatusRequest): Observable<Order> {

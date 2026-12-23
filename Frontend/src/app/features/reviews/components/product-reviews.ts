@@ -47,7 +47,7 @@ import { ReviewForm } from './review-form';
 
         @if (canReview()) {
           <div class="card card-body">
-            <h2 class="card-title mb-4">Donner mon avis</h2>
+            <h2 class="card-title mb-4">Laisser un avis</h2>
             <app-review-form [productId]="productId()" (saved)="load()" />
           </div>
         }
@@ -69,7 +69,7 @@ import { ReviewForm } from './review-form';
                     <span class="font-medium">Client vérifié</span>
                   }
                   <span class="text-xs text-slate-500">{{ review.createdAt | date: 'd MMM y' }}</span>
-                  @if (review.status === 'REPORTED') {
+                  @if (showStatus() || review.status === 'REPORTED') {
                     <app-badge [value]="review.status" [map]="statuses" />
                   }
                 </div>
@@ -114,6 +114,8 @@ export class ProductReviews {
   private readonly confirm = inject(ConfirmService);
 
   readonly productId = input.required<string>();
+  /** Affiche le statut de chaque avis, et pas seulement celui des avis signalés. */
+  readonly showStatus = input(false);
 
   protected readonly statuses = REVIEW_STATUS;
   protected readonly reviews = new Loader<Review[]>();
@@ -127,7 +129,13 @@ export class ProductReviews {
   constructor() {
     effect(() => {
       this.productId();
-      untracked(() => this.load());
+      untracked(() => {
+        // Changement de produit : ne pas laisser les avis du précédent à l'écran.
+        this.reviews.data.set(null);
+        this.rating.data.set(null);
+        this.editingId.set(null);
+        this.load();
+      });
     });
   }
 
@@ -157,7 +165,7 @@ export class ProductReviews {
       prompt: { label: 'Votre réponse', required: true, maxLength: 2000 },
     });
     if (text !== null) {
-      this.action.run(this.service.reply(review.id, this.auth.userId(), text), {
+      this.action.run(this.service.reply(review.id, text), {
         success: 'Réponse publiée.',
         errors: { 409: 'Vous avez déjà répondu à cet avis.' },
         done: () => this.load(),
@@ -173,7 +181,7 @@ export class ProductReviews {
       prompt: { label: 'Motif', required: true, maxLength: 500 },
     });
     if (reason !== null) {
-      this.action.run(this.service.report(review.id, this.auth.userId(), reason), {
+      this.action.run(this.service.report(review.id, reason), {
         success: 'Avis signalé.',
         errors: { 409: 'Vous avez déjà signalé cet avis.' },
         done: () => this.load(),

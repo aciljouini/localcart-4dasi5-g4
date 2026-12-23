@@ -164,7 +164,6 @@ export class ProductFormPage {
     const existing = this.product.data();
     const original = existing?.attributes ?? {};
     const request: ProductRequest = {
-      sellerId: existing?.sellerId ?? this.auth.userId(),
       name: value.name.trim(),
       description: value.description.trim() || null,
       price: value.price!,

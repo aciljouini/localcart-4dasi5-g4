@@ -43,28 +43,30 @@ public class QuoteController {
     public ResponseEntity<QuoteDTO> createQuote(
             @Parameter(description = "ID de la demande") @PathVariable Long requestId,
             @Valid @RequestBody CreateQuoteDTO createQuoteDTO,
-            @RequestParam String artisanId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to create quote for request {} by artisan: {}", requestId, artisanId);
+        log.info("REST request to create quote for request {} by artisan: {}", requestId, userId);
 
-        QuoteDTO createdQuote = quoteService.createQuote(requestId, createQuoteDTO, artisanId);
+        QuoteDTO createdQuote = quoteService.createQuote(requestId, createQuoteDTO, userId);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(createdQuote);
     }
 
     @GetMapping("/requests/{requestId}/quotes")
     @Operation(summary = "Récupérer les devis d'une demande",
-            description = "Récupère tous les devis soumis pour une demande spécifique")
+            description = "Récupère les devis d'une demande : tous pour son client ou un ADMIN, le sien pour un artisan")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Liste des devis récupérée avec succès"),
             @ApiResponse(responseCode = "404", description = "Demande non trouvée")
     })
     public ResponseEntity<List<QuoteDTO>> getQuotesForRequest(
-            @Parameter(description = "ID de la demande") @PathVariable Long requestId) {
+            @Parameter(description = "ID de la demande") @PathVariable Long requestId,
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
 
         log.info("REST request to get quotes for request: {}", requestId);
 
-        List<QuoteDTO> quotes = quoteService.getQuotesForRequest(requestId);
+        List<QuoteDTO> quotes = quoteService.getQuotesForRequest(requestId, userId, userRoles);
 
         return ResponseEntity.ok(quotes);
     }
@@ -75,14 +77,17 @@ public class QuoteController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Devis trouvé",
                     content = @Content(schema = @Schema(implementation = QuoteDTO.class))),
+            @ApiResponse(responseCode = "403", description = "Non autorisé à consulter ce devis"),
             @ApiResponse(responseCode = "404", description = "Devis non trouvé")
     })
     public ResponseEntity<QuoteDTO> getQuoteById(
-            @Parameter(description = "ID du devis") @PathVariable Long id) {
+            @Parameter(description = "ID du devis") @PathVariable Long id,
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
 
         log.info("REST request to get quote: {}", id);
 
-        QuoteDTO quote = quoteService.getQuoteById(id);
+        QuoteDTO quote = quoteService.getQuoteById(id, userId, userRoles);
 
         return ResponseEntity.ok(quote);
     }
@@ -100,13 +105,13 @@ public class QuoteController {
     public ResponseEntity<QuoteMessageDTO> addMessage(
             @Parameter(description = "ID du devis") @PathVariable Long id,
             @Valid @RequestBody CreateMessageDTO createMessageDTO,
-            @Parameter(description = "ID de l'expéditeur") @RequestParam String senderId,
+            @RequestHeader("X-User-Id") String userId,
             @Parameter(description = "Type d'expéditeur (CUSTOMER ou SELLER)")
             @RequestParam MessageSenderType senderType) {
 
-        log.info("REST request to add message to quote {} by {} (type: {})", id, senderId, senderType);
+        log.info("REST request to add message to quote {} by {} (type: {})", id, userId, senderType);
 
-        QuoteMessageDTO message = quoteService.addMessage(id, createMessageDTO, senderId, senderType);
+        QuoteMessageDTO message = quoteService.addMessage(id, createMessageDTO, userId, senderType);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(message);
     }
@@ -116,46 +121,49 @@ public class QuoteController {
             description = "Récupère l'historique complet des messages de négociation d'un devis")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Historique des messages récupéré avec succès"),
+            @ApiResponse(responseCode = "403", description = "Non autorisé à consulter ce devis"),
             @ApiResponse(responseCode = "404", description = "Devis non trouvé")
     })
     public ResponseEntity<List<QuoteMessageDTO>> getMessages(
-            @Parameter(description = "ID du devis") @PathVariable Long id) {
+            @Parameter(description = "ID du devis") @PathVariable Long id,
+            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
 
         log.info("REST request to get messages for quote: {}", id);
 
-        List<QuoteMessageDTO> messages = quoteService.getMessages(id);
+        List<QuoteMessageDTO> messages = quoteService.getMessages(id, userId, userRoles);
 
         return ResponseEntity.ok(messages);
     }
 
     @GetMapping("/artisan/{artisanId}/quotes")
-    @Operation(summary = "Récupérer les devis d'un artisan",
-            description = "Récupère tous les devis soumis par un artisan")
+    @Operation(summary = "Récupérer mes devis",
+            description = "Récupère tous les devis soumis par l'artisan connecté (l'ID du chemin est ignoré)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Liste des devis de l'artisan récupérée avec succès")
     })
     public ResponseEntity<List<QuoteDTO>> getQuotesByArtisan(
-            @Parameter(description = "ID de l'artisan") @PathVariable String artisanId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to get quotes for artisan: {}", artisanId);
+        log.info("REST request to get quotes for artisan: {}", userId);
 
-        List<QuoteDTO> quotes = quoteService.getQuotesByArtisan(artisanId);
+        List<QuoteDTO> quotes = quoteService.getQuotesByArtisan(userId);
 
         return ResponseEntity.ok(quotes);
     }
 
     @GetMapping("/artisan/{artisanId}/quotes/pending")
-    @Operation(summary = "Récupérer les devis en attente d'un artisan",
-            description = "Récupère tous les devis en statut PENDING d'un artisan")
+    @Operation(summary = "Récupérer mes devis en attente",
+            description = "Récupère tous les devis en statut PENDING de l'artisan connecté (l'ID du chemin est ignoré)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Liste des devis en attente récupérée avec succès")
     })
     public ResponseEntity<List<QuoteDTO>> getPendingQuotesByArtisan(
-            @Parameter(description = "ID de l'artisan") @PathVariable String artisanId) {
+            @RequestHeader("X-User-Id") String userId) {
 
-        log.info("REST request to get pending quotes for artisan: {}", artisanId);
+        log.info("REST request to get pending quotes for artisan: {}", userId);
 
-        List<QuoteDTO> quotes = quoteService.getPendingQuotesByArtisan(artisanId);
+        List<QuoteDTO> quotes = quoteService.getPendingQuotesByArtisan(userId);
 
         return ResponseEntity.ok(quotes);
     }

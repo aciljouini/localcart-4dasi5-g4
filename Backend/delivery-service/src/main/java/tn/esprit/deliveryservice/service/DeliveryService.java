@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.deliveryservice.dto.*;
 import tn.esprit.deliveryservice.entity.*;
+import tn.esprit.deliveryservice.exception.ForbiddenException;
 import tn.esprit.deliveryservice.exception.ResourceNotFoundException;
 import tn.esprit.deliveryservice.repository.DeliveryRepository;
 import tn.esprit.deliveryservice.repository.TrackingEventRepository;
@@ -27,12 +28,15 @@ public class DeliveryService {
     // ── Create ──────────────────────────────────────────────────────────────
 
     @Transactional
-    public DeliveryResponse create(DeliveryRequest request) {
+    public DeliveryResponse create(DeliveryRequest request, String userId, String userRoles) {
+        // An ADMIN creates the delivery on behalf of the seller chosen in the request
+        boolean onBehalf = isAdmin(userRoles) && request.getSellerId() != null && !request.getSellerId().isBlank();
+        String sellerId = onBehalf ? request.getSellerId() : userId;
         DeliveryZone zone = zoneService.getOrThrow(request.getZoneId());
 
         Delivery delivery = Delivery.builder()
                 .orderId(request.getOrderId())
-                .sellerId(request.getSellerId())
+                .sellerId(sellerId)
                 .customerId(request.getCustomerId())
                 .deliveryAddress(request.getDeliveryAddress())
                 .zone(zone)
@@ -49,12 +53,16 @@ public class DeliveryService {
 
     // ── Read ────────────────────────────────────────────────────────────────
 
-    public DeliveryResponse findById(Long id) {
-        return toResponse(getOrThrow(id));
+    public DeliveryResponse findById(Long id, String userId, String userRoles) {
+        Delivery delivery = getOrThrow(id);
+        checkParticipant(delivery, userId, userRoles);
+        return toResponse(delivery);
     }
 
-    public List<DeliveryResponse> findByOrderId(String orderId) {
+    /** Only the deliveries of the order that the user takes part in. */
+    public List<DeliveryResponse> findByOrderId(String orderId, String userId, String userRoles) {
         return deliveryRepository.findByOrderId(orderId).stream()
+                .filter(d -> isParticipant(d, userId, userRoles))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
@@ -65,7 +73,8 @@ public class DeliveryService {
                 .collect(Collectors.toList());
     }
 
-    public List<DeliveryResponse> findAll() {
+    public List<DeliveryResponse> findAll(String userRoles) {
+        checkAdmin(userRoles);
         return deliveryRepository.findAll().stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
@@ -74,8 +83,10 @@ public class DeliveryService {
     // ── Assign courier ──────────────────────────────────────────────────────
 
     @Transactional
-    public DeliveryResponse assignCourier(Long deliveryId, AssignCourierRequest request) {
+    public DeliveryResponse assignCourier(Long deliveryId, AssignCourierRequest request,
+                                          String userId, String userRoles) {
         Delivery delivery = getOrThrow(deliveryId);
+        checkSeller(delivery, userId, userRoles);
         DeliveryStateMachine.validate(delivery.getStatus(), DeliveryStatus.ASSIGNED);
 
         Courier courier = courierService.getOrThrow(request.getCourierId());
@@ -91,8 +102,10 @@ public class DeliveryService {
     // ── Update status ───────────────────────────────────────────────────────
 
     @Transactional
-    public DeliveryResponse updateStatus(Long deliveryId, StatusUpdateRequest request) {
+    public DeliveryResponse updateStatus(Long deliveryId, StatusUpdateRequest request,
+                                         String userId, String userRoles) {
         Delivery delivery = getOrThrow(deliveryId);
+        checkSeller(delivery, userId, userRoles);
         DeliveryStatus next = request.getStatus();
 
         DeliveryStateMachine.validate(delivery.getStatus(), next);
@@ -118,8 +131,8 @@ public class DeliveryService {
 
     // ── Tracking history ────────────────────────────────────────────────────
 
-    public TrackingHistoryResponse getTracking(Long deliveryId) {
-        getOrThrow(deliveryId);
+    public TrackingHistoryResponse getTracking(Long deliveryId, String userId, String userRoles) {
+        checkParticipant(getOrThrow(deliveryId), userId, userRoles);
         List<TrackingEventResponse> events = trackingEventRepository
                 .findByDeliveryIdOrderByCreatedAtAsc(deliveryId)
                 .stream()
@@ -146,11 +159,40 @@ public class DeliveryService {
     // ── Delete ──────────────────────────────────────────────────────────────
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, String userRoles) {
+        checkAdmin(userRoles);
         getOrThrow(id);
         trackingEventRepository.deleteAll(
                 trackingEventRepository.findByDeliveryIdOrderByCreatedAtAsc(id));
         deliveryRepository.deleteById(id);
+    }
+
+    // ── Access rules (X-User-Id / X-User-Roles set by the Gateway) ──────────
+
+    private boolean isAdmin(String userRoles) {
+        return userRoles != null && List.of(userRoles.split(",")).contains("ROLE_ADMIN");
+    }
+
+    private boolean isParticipant(Delivery d, String userId, String userRoles) {
+        return isAdmin(userRoles) || d.getSellerId().equals(userId) || d.getCustomerId().equals(userId);
+    }
+
+    private void checkParticipant(Delivery d, String userId, String userRoles) {
+        if (!isParticipant(d, userId, userRoles)) {
+            throw new ForbiddenException("You do not have access to this delivery");
+        }
+    }
+
+    private void checkSeller(Delivery d, String userId, String userRoles) {
+        if (!isAdmin(userRoles) && !d.getSellerId().equals(userId)) {
+            throw new ForbiddenException("Only the seller of this delivery can update it");
+        }
+    }
+
+    private void checkAdmin(String userRoles) {
+        if (!isAdmin(userRoles)) {
+            throw new ForbiddenException("Admin role required");
+        }
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

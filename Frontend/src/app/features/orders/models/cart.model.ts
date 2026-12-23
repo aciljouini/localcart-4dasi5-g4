@@ -18,7 +18,6 @@ export interface Cart {
 }
 
 export interface AddToCartRequest {
-  customerId: string;
   productId: string;
   sellerId: string;
   quantity: number;

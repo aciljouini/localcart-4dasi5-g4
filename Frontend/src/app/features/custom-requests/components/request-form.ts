@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { AbstractControl, FormArray, FormControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { AuthService } from '../../../core/auth/auth.service';
 import { Field } from '../../../shared/ui/field';
 import { Icon } from '../../../shared/ui/icon';
 import { Action } from '../../../shared/util/async-state';
@@ -43,7 +42,6 @@ import { RequestService } from '../services/request.service';
   `,
 })
 export class RequestForm {
-  private readonly auth = inject(AuthService);
   private readonly requests = inject(RequestService);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -86,16 +84,15 @@ export class RequestForm {
       return;
     }
     const value = this.form.getRawValue();
-    const customerId = this.auth.userId();
     const existing = this.request();
     const common = { title: value.title.trim(), description: value.description.trim(), budget: value.budget };
     const call = existing
-      ? this.requests.update(existing.id, customerId, {
+      ? this.requests.update(existing.id, {
           ...common,
           // Date inchangée : non renvoyée, le backend refuserait une date désormais passée.
           desiredDate: value.desiredDate === this.initialDate() ? null : value.desiredDate || null,
         })
-      : this.requests.create(customerId, {
+      : this.requests.create({
           ...common,
           desiredDate: value.desiredDate || null,
           attachmentUrls: value.attachmentUrls.map((url) => url.trim()),

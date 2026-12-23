@@ -11,6 +11,8 @@ export interface NavItem {
   guestOnly?: boolean;
   roles?: Role[];
   exact?: boolean;
+  /** Sous-entrée : affichée en retrait sous l'entrée précédente. */
+  child?: boolean;
 }
 
 export const NAV: { label: string; items: NavItem[] }[] = [
@@ -37,7 +39,8 @@ export const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { label: 'Demandes sur mesure', path: '/requests', icon: 'request', roles: ['BUYER', 'SELLER', 'ADMIN'] },
       { label: 'Livraisons', path: '/deliveries', icon: 'truck', roles: ['BUYER', 'SELLER', 'ADMIN'] },
-      { label: 'Avis', path: '/reviews/moderation', icon: 'star', roles: ['ADMIN'] },
+      { label: 'Avis & Notes', path: '/reviews', icon: 'star', exact: true },
+      { label: 'Modération', path: '/reviews/moderation', icon: 'shield', roles: ['ADMIN'], child: true },
     ],
   },
 ];

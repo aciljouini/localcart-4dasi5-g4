@@ -121,7 +121,8 @@ export class RequestsPage {
   protected readonly isBuyer = this.auth.hasRole('BUYER');
   protected readonly tabs: { value: Tab; label: string }[] = [
     ...(this.isBuyer ? [{ value: 'mine' as Tab, label: 'Mes demandes' }] : []),
-    { value: 'all', label: 'Toutes les demandes' },
+    // Le backend ne montre les demandes des autres clients qu'aux artisans et aux admins.
+    ...(this.auth.hasAnyRole(['SELLER', 'ADMIN']) ? [{ value: 'all' as Tab, label: 'Toutes les demandes' }] : []),
     ...(this.auth.hasRole('SELLER') ? [{ value: 'quotes' as Tab, label: 'Mes devis' }] : []),
   ];
 

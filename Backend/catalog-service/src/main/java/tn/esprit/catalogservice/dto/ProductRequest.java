@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 public record ProductRequest(
-        @NotBlank String sellerId,
+        String sellerId, // ignoré : le vendeur vient du header X-User-Id
         @NotBlank String name,
         String description,
         @Positive double price,

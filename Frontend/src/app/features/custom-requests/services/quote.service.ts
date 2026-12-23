@@ -14,8 +14,8 @@ export class QuoteService {
     return this.http.get<Quote[]>(`${this.url}/requests/${requestId}/quotes`);
   }
 
-  create(requestId: number, artisanId: string, quote: CreateQuote): Observable<Quote> {
-    return this.http.post<Quote>(`${this.url}/requests/${requestId}/quotes`, quote, { params: { artisanId } });
+  create(requestId: number, quote: CreateQuote): Observable<Quote> {
+    return this.http.post<Quote>(`${this.url}/requests/${requestId}/quotes`, quote);
   }
 
   getById(id: number): Observable<Quote> {
@@ -26,8 +26,8 @@ export class QuoteService {
     return this.http.get<QuoteMessage[]>(`${this.url}/quotes/${quoteId}/messages`);
   }
 
-  sendMessage(quoteId: number, senderId: string, senderType: MessageSenderType, content: string): Observable<QuoteMessage> {
-    return this.http.post<QuoteMessage>(`${this.url}/quotes/${quoteId}/messages`, { content }, { params: { senderId, senderType } });
+  sendMessage(quoteId: number, senderType: MessageSenderType, content: string): Observable<QuoteMessage> {
+    return this.http.post<QuoteMessage>(`${this.url}/quotes/${quoteId}/messages`, { content }, { params: { senderType } });
   }
 
   listByArtisan(artisanId: string): Observable<Quote[]> {

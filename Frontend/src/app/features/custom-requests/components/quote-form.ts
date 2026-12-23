@@ -1,6 +1,5 @@
 import { Component, inject, input, output } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AuthService } from '../../../core/auth/auth.service';
 import { Field } from '../../../shared/ui/field';
 import { Action } from '../../../shared/util/async-state';
 import { futureDate, integer, isoDate, positive } from '../../../shared/util/validators';
@@ -22,7 +21,6 @@ import { QuoteService } from '../services/quote.service';
   `,
 })
 export class QuoteForm {
-  private readonly auth = inject(AuthService);
   private readonly quotes = inject(QuoteService);
   readonly requestId = input.required<number>();
   readonly sent = output<void>();
@@ -43,7 +41,7 @@ export class QuoteForm {
     }
     const { price, deliveryDays, message, validUntil } = this.form.getRawValue();
     this.action.run(
-      this.quotes.create(this.requestId(), this.auth.userId(), {
+      this.quotes.create(this.requestId(), {
         price: price!,
         deliveryDays: deliveryDays!,
         message: message.trim() || null,

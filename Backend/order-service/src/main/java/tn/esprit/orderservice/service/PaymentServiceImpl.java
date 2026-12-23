@@ -33,11 +33,12 @@ public class PaymentServiceImpl implements PaymentService {
     private final OrderEventPublisher eventPublisher;
 
     @Override
-    public PaymentResponse processPayment(Long orderId, PaymentRequest request) {
+    public PaymentResponse processPayment(Long orderId, PaymentRequest request, String userId) {
         log.info("Processing payment for order {}", orderId);
 
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable : " + orderId));
+        OrderAccess.checkCustomer(order, userId);
 
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             throw new BusinessException(
@@ -106,11 +107,20 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
-    public PaymentResponse getPaymentByOrderId(Long orderId) {
+    public PaymentResponse getPaymentByOrderId(Long orderId, String userId, String userRoles) {
         Payment payment = paymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Aucun paiement pour la commande : " + orderId));
+        OrderAccess.checkParticipant(payment.getOrder(), userId, userRoles);
         return paymentMapper.toResponse(payment);
+    }
+
+    @Override
+    public void refundPayment(Long orderId, String reason, String userId, String userRoles) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable : " + orderId));
+        OrderAccess.checkSeller(order, userId, userRoles);
+        refundPayment(orderId, reason);
     }
 
     @Override

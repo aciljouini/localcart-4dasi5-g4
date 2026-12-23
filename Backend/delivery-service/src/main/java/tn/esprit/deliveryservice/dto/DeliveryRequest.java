@@ -10,7 +10,7 @@ public class DeliveryRequest {
     @NotBlank(message = "Order ID is required")
     private String orderId;
 
-    @NotBlank(message = "Seller ID is required")
+    /** Ignored unless the caller is an ADMIN: a seller is identified by the X-User-Id header. */
     private String sellerId;
 
     @NotBlank(message = "Customer ID is required")

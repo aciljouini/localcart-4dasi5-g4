@@ -29,6 +29,16 @@ public interface RequestRepository extends JpaRepository<Request, Long> {
     List<Request> findByCustomerIdOrderByCreatedAtDesc(String customerId);
     
     /**
+     * Trouver les demandes d'un client avec pagination
+     */
+    Page<Request> findByCustomerId(String customerId, Pageable pageable);
+    
+    /**
+     * Trouver les demandes d'un client par statut avec pagination
+     */
+    Page<Request> findByCustomerIdAndStatus(String customerId, RequestStatus status, Pageable pageable);
+    
+    /**
      * Trouver les demandes par statut
      */
     List<Request> findByStatus(RequestStatus status);

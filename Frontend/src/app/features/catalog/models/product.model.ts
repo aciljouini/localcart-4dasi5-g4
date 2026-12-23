@@ -14,7 +14,6 @@ export interface Product {
 }
 
 export interface ProductRequest {
-  sellerId: string;
   name: string;
   description: string | null;
   price: number;

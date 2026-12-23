@@ -28,7 +28,6 @@ export interface Order {
 }
 
 export interface CreateOrderRequest {
-  customerId: string;
   deliveryAddress: string;
 }
 

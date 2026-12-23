@@ -39,7 +39,7 @@ Rôles du realm : `BUYER`, `SELLER`, `ADMIN`. Un utilisateur sans rôle ne voit 
 | Keycloak | 8089 | connexion |
 | eureka-server | 8761 | tout |
 | api-gateway | 8090 | tout |
-| user-service | 8084 | feed, profils |
+| user-service | 8085 | feed, profils |
 | catalog-service | 8082 | catalogue, commande (vérification du stock) |
 | order-service | 8083 | panier, commandes, dépôt d'un avis |
 | custom-order-service | 8084 | demandes sur mesure |
@@ -48,16 +48,9 @@ Rôles du realm : `BUYER`, `SELLER`, `ADMIN`. Un utilisateur sans rôle ne voit 
 
 Avec leurs bases : MySQL, PostgreSQL, MongoDB, et RabbitMQ.
 
-## Points à corriger côté backend
+## Identité et droits côté backend
 
-Relevés en lisant le code ; le front appelle les chemins des controllers et fonctionnera dès qu'ils seront corrigés.
-
-1. **Livraisons injoignables.** La Gateway route `/api/deliveries/**`, mais les controllers exposent `/deliveries`, `/couriers` et `/zones`. Router `"/deliveries/**", "/couriers/**", "/zones/**"` vers `delivery-service`.
-2. **Demandes sur mesure injoignables.** `custom-order-service` a `server.servlet.context-path=/customOrder`, que la Gateway n'ajoute pas. Retirer ce context-path, et ajouter `/api/artisan/**` à la route pour l'onglet « Mes devis ».
-3. **Port 8084 utilisé deux fois**, par `user-service` et `custom-order-service` : ils ne peuvent pas tourner ensemble sur la même machine.
-4. **`PATCH` absent des méthodes CORS** de la Gateway : le changement de disponibilité d'un livreur est bloqué par le navigateur.
-5. **Premier accès au panier en erreur 500.** `CartServiceImpl.getCart` crée le panier dans une transaction `readOnly`, ce que MySQL refuse. Le front l'affiche comme un panier vide ; retirer `readOnly = true`.
-6. **Identité fournie par le client.** `order-service`, `custom-order-service`, `review-service`, `catalog-service` et `delivery-service` font confiance au `customerId`, `sellerId` ou `artisanId` de la requête au lieu du header `X-User-Id` de la Gateway. Un utilisateur connecté peut donc agir au nom d'un autre. Masquer les boutons dans le front n'est pas une protection.
+La Gateway ajoute `X-User-Id` et `X-User-Roles` à partir du token. Les services s'en servent pour identifier l'utilisateur et répondent 403 s'il n'est pas propriétaire de la ressource ; un `ADMIN` passe ces contrôles, sauf pour payer une commande et pour agir à la place d'un client ou d'un artisan. Les `customerId`, `artisanId` et `reporterId` envoyés pour désigner l'utilisateur courant sont ignorés.
 
 ## Organisation : un dossier par microservice
 

@@ -1,8 +1,14 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from '../../core/auth/auth.guards';
+import { authGuard, roleGuard } from '../../core/auth/auth.guards';
 
 export const REVIEWS_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'moderation' },
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Avis & Notes · LocalCart',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/reviews-page').then((m) => m.ReviewsPage),
+  },
   {
     path: 'moderation',
     title: 'Modération des avis · LocalCart',

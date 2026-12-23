@@ -37,19 +37,24 @@ public class ProductController {
     }
 
     @PostMapping
-    public ResponseEntity<Product> create(@Valid @RequestBody ProductRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(req));
+    public ResponseEntity<Product> create(@RequestHeader("X-User-Id") String userId,
+                                          @Valid @RequestBody ProductRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(userId, req));
     }
 
     @PutMapping("/{id}")
-    public Product update(@PathVariable String id, @Valid @RequestBody ProductRequest req) {
-        return service.update(id, req);
+    public Product update(@RequestHeader("X-User-Id") String userId,
+                          @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+                          @PathVariable String id, @Valid @RequestBody ProductRequest req) {
+        return service.update(id, req, userId, userRoles);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String id) {
-        service.deactivate(id);
+    public void delete(@RequestHeader("X-User-Id") String userId,
+                       @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
+                       @PathVariable String id) {
+        service.deactivate(id, userId, userRoles);
     }
 
     /** SYNCHRONE : appelé par MS3 Commandes pour vérifier le prix et le stock */

@@ -71,7 +71,7 @@ export class ReviewForm {
     const comment = this.form.controls.comment.value.trim() || null;
     const existing = this.review();
     const request: Observable<Review | null> = existing
-      ? this.reviews.update(existing.id, { customerId: this.auth.userId(), rating, comment })
+      ? this.reviews.update(existing.id, { rating, comment })
       : this.create(rating, comment);
 
     this.action.run(request, {
@@ -101,7 +101,6 @@ export class ReviewForm {
         purchase.hasPurchased && purchase.orderId != null && purchase.sellerId
           ? this.reviews.create({
               productId,
-              customerId,
               sellerId: purchase.sellerId,
               orderId: String(purchase.orderId),
               rating,

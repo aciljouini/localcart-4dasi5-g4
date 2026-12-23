@@ -30,12 +30,12 @@ export class ReviewService {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
-  reply(id: string, sellerId: string, text: string): Observable<SellerReply> {
-    return this.http.post<SellerReply>(`${this.url}/${id}/reply`, { sellerId, text });
+  reply(id: string, text: string): Observable<SellerReply> {
+    return this.http.post<SellerReply>(`${this.url}/${id}/reply`, { text });
   }
 
-  report(id: string, reporterId: string, reason: string): Observable<Report> {
-    return this.http.post<Report>(`${this.url}/${id}/report`, { reporterId, reason });
+  report(id: string, reason: string): Observable<Report> {
+    return this.http.post<Report>(`${this.url}/${id}/report`, { reason });
   }
 
   reports(id: string): Observable<Report[]> {

@@ -42,13 +42,13 @@ public class OrderServiceImpl implements OrderService {
     // -------------------------------------------------------------------------
 
     @Override
-    public OrderResponse createOrder(CreateOrderRequest request) {
-        log.info("Creating order for customer {}", request.getCustomerId());
+    public OrderResponse createOrder(String customerId, CreateOrderRequest request) {
+        log.info("Creating order for customer {}", customerId);
 
         // 1. Lire le panier (hors transaction d'écriture)
-        Cart cart = cartRepository.findByCustomerId(request.getCustomerId())
+        Cart cart = cartRepository.findByCustomerId(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Panier introuvable pour le client " + request.getCustomerId()));
+                        "Panier introuvable pour le client " + customerId));
 
         if (cart.getItems().isEmpty()) {
             throw new BusinessException("Le panier est vide, impossible de créer une commande");
@@ -68,14 +68,15 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // 3. Tous les appels MS2 ont réussi → persister la commande
-        return persistOrder(request, verifiedItems, cart);
+        return persistOrder(customerId, request, verifiedItems, cart);
     }
 
-    private OrderResponse persistOrder(CreateOrderRequest request,
+    private OrderResponse persistOrder(String customerId,
+                                       CreateOrderRequest request,
                                        List<VerifiedItem> verifiedItems,
                                        Cart cart) {
         Order order = Order.builder()
-                .customerId(request.getCustomerId())
+                .customerId(customerId)
                 .deliveryAddress(request.getDeliveryAddress())
                 .status(OrderStatus.PENDING_PAYMENT)
                 .build();
@@ -96,7 +97,7 @@ public class OrderServiceImpl implements OrderService {
         cartRepository.save(cart);
 
         log.info("Order {} created (PENDING_PAYMENT) for customer {} — total={}",
-                saved.getId(), request.getCustomerId(), saved.getTotalAmount());
+                saved.getId(), customerId, saved.getTotalAmount());
 
         return orderMapper.toResponse(saved);
     }
@@ -107,9 +108,10 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResponse getOrderById(Long orderId) {
+    public OrderResponse getOrderById(Long orderId, String userId, String userRoles) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable : " + orderId));
+        OrderAccess.checkParticipant(order, userId, userRoles);
         return orderMapper.toResponse(order);
     }
 
@@ -127,9 +129,11 @@ public class OrderServiceImpl implements OrderService {
     // -------------------------------------------------------------------------
 
     @Override
-    public OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request) {
+    public OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request,
+                                           String userId, String userRoles) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable : " + orderId));
+        OrderAccess.checkSeller(order, userId, userRoles);
 
         OrderStatus current = order.getStatus();
         OrderStatus next    = request.getStatus();
@@ -157,9 +161,10 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public void cancelOrder(Long orderId, String reason) {
+    public void cancelOrder(Long orderId, String reason, String userId, String userRoles) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable : " + orderId));
+        OrderAccess.checkParticipant(order, userId, userRoles);
 
         if (!order.canBeCancelled()) {
             throw new BusinessException(

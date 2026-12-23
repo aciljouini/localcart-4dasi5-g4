@@ -26,9 +26,10 @@ import { NAV } from './nav';
                   [routerLink]="item.path"
                   routerLinkActive="bg-primary text-white hover:bg-primary"
                   ariaCurrentWhenActive="page"
-                  [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                  [routerLinkActiveOptions]="item.exact ? exact : { exact: false }"
                   class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 hover:text-white"
                   [class.justify-center]="collapsed()"
+                  [class.ml-6]="item.child && !collapsed()"
                   [attr.title]="collapsed() ? item.label : null"
                   (click)="navigated.emit()"
                 >
@@ -47,6 +48,8 @@ export class Sidebar {
   /** Réduite : icônes seules. */
   readonly collapsed = input(false);
   readonly navigated = output<void>();
+  /** Même chemin exact, mais les filtres de l'URL (?productId=, ?page=) ne désactivent pas l'entrée. */
+  protected readonly exact = { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
 
   protected readonly groups = computed(() =>
     NAV.map((group) => ({
