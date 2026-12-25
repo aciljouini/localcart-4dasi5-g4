@@ -1,10 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { UserNameService } from '../../core/users/user-name.service';
 
 /**
- * Lien vers /users/:id. Aucun endpoint ne renvoie le nom d'un utilisateur :
- * on affiche « Moi » ou le début de l'identifiant Keycloak.
+ * Lien vers /users/:id : « Moi » ou le nom d'utilisateur.
+ * Sans lien, lire directement UserNameService.name(id).
  */
 @Component({
   selector: 'app-user-link',
@@ -13,8 +14,9 @@ import { AuthService } from '../../core/auth/auth.service';
 })
 export class UserLink {
   private readonly auth = inject(AuthService);
+  private readonly names = inject(UserNameService);
   readonly id = input.required<string>();
   protected readonly label = computed(() =>
-    this.id() === this.auth.userId() ? 'Moi' : `Utilisateur ${this.id().slice(0, 8)}`,
+    this.id() === this.auth.userId() ? 'Moi' : this.names.name(this.id()),
   );
 }

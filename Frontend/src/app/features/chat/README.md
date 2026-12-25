@@ -29,4 +29,4 @@ Responsable : **commun à l'équipe**. Backend : `Backend/chat-service` (Python,
 - Reconnexion automatique après 1 s, 2 s, 4 s… (30 s au plus), puis rechargement de la liste et de l'historique ouvert.
 - Le texte saisi n'est effacé que lorsque le serveur confirme l'enregistrement.
 - Un message n'est marqué lu que si la conversation est ouverte et l'onglet visible.
-- chat-service ne connaît que les identifiants Keycloak : l'autre personne s'affiche « Utilisateur 1a2b3c4d », comme ailleurs dans l'application.
+- chat-service ne connaît que les identifiants Keycloak : le nom de l'autre personne vient de user-service (`core/users/user-name.service.ts`), « Utilisateur 1a2b3c4d » à défaut.

@@ -64,7 +64,7 @@ export class ProductService {
     return this.http.delete<void>(`${this.url}/${id}`).pipe(tap(() => this.cache.delete(id)));
   }
 
-  /** 409 si le stock est inférieur à quantity. Réservé à SELLER / ADMIN par la Gateway. */
+  /** 409 si le stock est inférieur à quantity. Réservé au SELLER par la Gateway. */
   checkStock(id: string, quantity: number): Observable<StockCheck> {
     return this.http.post<StockCheck>(`${this.url}/${id}/stock/check`, { quantity });
   }

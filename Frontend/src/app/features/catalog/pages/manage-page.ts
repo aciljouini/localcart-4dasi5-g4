@@ -8,6 +8,7 @@ import { Field } from '../../../shared/ui/field';
 import { Icon } from '../../../shared/ui/icon';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { State } from '../../../shared/ui/state';
+import { UserLink } from '../../../shared/ui/user-link';
 import { Action, Loader } from '../../../shared/util/async-state';
 import { notBlank } from '../../../shared/util/validators';
 import { Category, flattenCategories } from '../models/category.model';
@@ -17,10 +18,12 @@ import { ProductService } from '../services/product.service';
 
 @Component({
   selector: 'app-manage-page',
-  imports: [ReactiveFormsModule, RouterLink, MoneyPipe, Field, Icon, PageHeader, State],
+  imports: [ReactiveFormsModule, RouterLink, MoneyPipe, Field, Icon, PageHeader, State, UserLink],
   template: `
-    <app-page-header heading="Gérer les produits" [subtitle]="isAdmin ? 'Tous les produits du catalogue' : 'Vos produits en vente'">
-      <a routerLink="/catalog/manage/new" class="btn btn-primary"><app-icon name="plus" [size]="16" /> Nouveau produit</a>
+    <app-page-header heading="Gérer les produits" [subtitle]="isAdmin ? 'Tous les produits de la plateforme' : 'Vos produits en vente'">
+      @if (!isAdmin) {
+        <a routerLink="/catalog/manage/new" class="btn btn-primary"><app-icon name="plus" [size]="16" /> Nouveau produit</a>
+      }
     </app-page-header>
 
     <div class="grid items-start gap-6 lg:grid-cols-3">
@@ -29,11 +32,14 @@ import { ProductService } from '../services/product.service';
         @if (products.data()?.length) {
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Produit</th><th>Catégorie</th><th class="num">Prix</th><th class="num">Stock</th><th><span class="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Produit</th>@if (isAdmin) {<th>Vendeur</th>}<th>Catégorie</th><th class="num">Prix</th><th class="num">Stock</th><th><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 @for (product of products.data(); track product.id) {
                   <tr>
                     <td><a class="link" [routerLink]="['/catalog', product.id]">{{ product.name }}</a></td>
+                    @if (isAdmin) {
+                      <td class="whitespace-nowrap"><app-user-link [id]="product.sellerId" /></td>
+                    }
                     <td>{{ categoryNames().get(product.categoryId) ?? '—' }}</td>
                     <td class="num">{{ product.price | money }}</td>
                     <td class="num" [class.text-red-700]="product.stock === 0">{{ product.stock }}</td>

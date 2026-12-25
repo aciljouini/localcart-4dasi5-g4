@@ -61,13 +61,15 @@ export class Sidebar {
   protected readonly groups = computed(() =>
     NAV.map((group) => ({
       label: group.label,
-      items: group.items.filter(
-        (item) =>
-          item.public ||
-          (item.guestOnly
-            ? !this.auth.isLoggedIn()
-            : this.auth.isLoggedIn() && (!item.roles || this.auth.hasAnyRole(item.roles)) && (!item.chat || this.auth.canChat())),
-      ),
+      items: group.items
+        .filter(
+          (item) =>
+            item.public ||
+            (item.guestOnly
+              ? !this.auth.isLoggedIn()
+              : this.auth.isLoggedIn() && (!item.roles || this.auth.hasAnyRole(item.roles)) && (!item.chat || this.auth.canChat())),
+        )
+        .map((item) => (item.adminLabel && this.auth.hasRole('ADMIN') ? { ...item, label: item.adminLabel } : item)),
     })).filter((group) => group.items.length > 0),
   );
 }

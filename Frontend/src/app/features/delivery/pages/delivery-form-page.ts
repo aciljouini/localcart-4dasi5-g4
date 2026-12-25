@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, untracked } from '@angular/
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { UserNameService } from '../../../core/users/user-name.service';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { Field } from '../../../shared/ui/field';
 import { PageHeader } from '../../../shared/ui/page-header';
@@ -30,7 +31,7 @@ import { ZoneService } from '../services/zone.service';
             @if (sellers().length) {
               <select class="input" formControlName="sellerId">
                 @for (seller of sellers(); track seller) {
-                  <option [value]="seller">{{ seller }}</option>
+                  <option [value]="seller">{{ names.name(seller) }}</option>
                 }
               </select>
             } @else {
@@ -54,6 +55,7 @@ import { ZoneService } from '../services/zone.service';
 })
 export class DeliveryFormPage {
   private readonly auth = inject(AuthService);
+  protected readonly names = inject(UserNameService);
   private readonly deliveries = inject(DeliveryService);
   private readonly orders = inject(OrderService);
   private readonly router = inject(Router);

@@ -3,6 +3,8 @@ import { IconName } from '../shared/ui/icon';
 
 export interface NavItem {
   label: string;
+  /** Libellé pour un ADMIN, qui voit les données de toute la plateforme. */
+  adminLabel?: string;
   path: string;
   icon: IconName;
   /** public : visible sans connexion ; roles : au moins un rôle requis ; sinon : connecté. */
@@ -31,7 +33,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
     label: 'Boutique',
     items: [
       { label: 'Catalogue', path: '/catalog', icon: 'store', public: true, exact: true },
-      { label: 'Gérer mes produits', path: '/catalog/manage', icon: 'box', roles: ['SELLER', 'ADMIN'] },
+      { label: 'Gérer mes produits', adminLabel: 'Gérer les produits', path: '/catalog/manage', icon: 'box', roles: ['SELLER', 'ADMIN'] },
       { label: 'Panier', path: '/cart', icon: 'cart', roles: ['BUYER'] },
       { label: 'Commandes', path: '/orders', icon: 'orders', roles: ['BUYER', 'SELLER', 'ADMIN'] },
     ],

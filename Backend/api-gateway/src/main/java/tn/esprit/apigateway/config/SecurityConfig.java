@@ -38,7 +38,9 @@ public class SecurityConfig {
                         .pathMatchers("/eureka/**", "/actuator/health").permitAll()
                         .pathMatchers(HttpMethod.GET, "/products/**", "/categories/**").permitAll()
                         .pathMatchers("/reviews/*/moderate").hasRole("ADMIN")
-                        .pathMatchers(HttpMethod.POST, "/products/**", "/categories/**").hasAnyRole("SELLER", "ADMIN")
+                        // An ADMIN manages existing products but does not sell: only a SELLER creates them
+                        .pathMatchers(HttpMethod.POST, "/products/**").hasRole("SELLER")
+                        .pathMatchers(HttpMethod.POST, "/categories/**").hasAnyRole("SELLER", "ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/products/**").hasAnyRole("SELLER", "ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/products/**").hasAnyRole("SELLER", "ADMIN")
                         .anyExchange().authenticated())

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
+import { UserNameService } from '../../../core/users/user-name.service';
 import { Icon } from '../../../shared/ui/icon';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { State } from '../../../shared/ui/state';
@@ -16,7 +17,7 @@ const STEP = 20;
   imports: [DatePipe, Icon, PageHeader, State, UserLink],
   template: `
     <div class="mx-auto max-w-2xl">
-      <app-page-header [heading]="isMe() ? auth.username() : 'Utilisateur ' + id().slice(0, 8)" [subtitle]="id()">
+      <app-page-header [heading]="isMe() ? auth.username() : names.name(id())" [subtitle]="id()">
         @if (!isMe() && followers.data()) {
           @if (following()) {
             <button type="button" class="btn btn-secondary" [disabled]="action.busy()" (click)="unfollow()">Ne plus suivre</button>
@@ -55,6 +56,7 @@ const STEP = 20;
 })
 export class UserPage {
   protected readonly auth = inject(AuthService);
+  protected readonly names = inject(UserNameService);
   private readonly service = inject(FollowService);
   readonly id = input.required<string>();
 

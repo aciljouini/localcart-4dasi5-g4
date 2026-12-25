@@ -1,5 +1,11 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { roleGuard } from '../../core/auth/auth.guards';
+import { AuthService } from '../../core/auth/auth.service';
+
+/** Un ADMIN gère les produits existants mais n'en crée pas. */
+export const newProductGuard: CanActivateFn = () =>
+  inject(AuthService).hasRole('ADMIN') ? inject(Router).createUrlTree(['/catalog/manage']) : true;
 
 /** « manage » doit rester avant « :id ». */
 export const CATALOG_ROUTES: Routes = [
@@ -22,6 +28,7 @@ export const CATALOG_ROUTES: Routes = [
       {
         path: 'new',
         title: 'Nouveau produit · LocalCart',
+        canActivate: [newProductGuard],
         loadComponent: () => import('./pages/product-form-page').then((m) => m.ProductFormPage),
       },
       {

@@ -5,6 +5,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/toast/toast.service';
+import { UserNameService } from '../../../core/users/user-name.service';
 import { Icon } from '../../../shared/ui/icon';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { State } from '../../../shared/ui/state';
@@ -50,7 +51,7 @@ import { ChatService } from '../services/chat.service';
                 <span class="grid size-9 shrink-0 place-items-center rounded-full bg-primary-100 text-primary-700"><app-icon name="user" [size]="16" /></span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline justify-between gap-2">
-                    <span class="truncate text-sm font-medium text-slate-900" [title]="c.otherUserId">{{ name(c) }}</span>
+                    <span class="truncate text-sm font-medium text-slate-900" [title]="c.otherUserId">{{ names.name(c.otherUserId) }}</span>
                     @if (c.lastMessageAt) {
                       <span class="shrink-0 text-xs text-slate-500">{{ c.lastMessageAt | date: 'dd/MM HH:mm' }}</span>
                     }
@@ -114,6 +115,7 @@ import { ChatService } from '../services/chat.service';
 export class ChatPage {
   protected readonly auth = inject(AuthService);
   protected readonly chat = inject(ChatService);
+  protected readonly names = inject(UserNameService);
   private readonly toasts = inject(ToastService);
 
   /** Paramètre ?conversation= de l'URL. */
@@ -209,10 +211,6 @@ export class ChatPage {
     if (id && this.history.data() && document.visibilityState === 'visible') {
       this.chat.markRead(id);
     }
-  }
-
-  protected name(c: Conversation): string {
-    return `Utilisateur ${c.otherUserId.slice(0, 8)}`;
   }
 
   protected preview(c: Conversation): string {

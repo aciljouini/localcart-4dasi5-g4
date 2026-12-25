@@ -23,7 +23,7 @@ const asText = (value: unknown): string => (typeof value === 'string' ? value : 
   imports: [ReactiveFormsModule, RouterLink, Field, Icon, PageHeader, State],
   template: `
     <div class="mx-auto max-w-3xl">
-      <app-page-header [heading]="id() ? 'Modifier le produit' : 'Nouveau produit'" backTo="/catalog/manage" backLabel="Mes produits" />
+      <app-page-header [heading]="id() ? 'Modifier le produit' : 'Nouveau produit'" backTo="/catalog/manage" [backLabel]="isAdmin ? 'Tous les produits' : 'Mes produits'" />
 
       @if (id() && !product.data()) {
         <app-state class="card block" [loader]="product" (retry)="load()" />
@@ -99,13 +99,14 @@ export class ProductFormPage {
 
   readonly id = input<string>();
 
+  protected readonly isAdmin = this.auth.hasRole('ADMIN');
   protected readonly product = new Loader<Product>();
   protected readonly categories = new Loader<Category[]>();
   protected readonly action = new Action();
   protected readonly tree = computed(() => flattenCategories(this.categories.data() ?? []));
   protected readonly forbidden = computed(() => {
     const p = this.product.data();
-    return !!p && !this.auth.hasRole('ADMIN') && p.sellerId !== this.auth.userId();
+    return !!p && !this.isAdmin && p.sellerId !== this.auth.userId();
   });
 
   protected readonly form = this.fb.group({

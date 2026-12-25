@@ -81,7 +81,7 @@ describe('Chat', () => {
         provideHttpClientTesting(),
         {
           provide: AuthService,
-          useValue: { userId: signal('me'), isLoggedIn: signal(true), canChat, hasAnyRole: () => true, freshToken: async () => 'jwt' },
+          useValue: { userId: signal('me'), isLoggedIn: signal(true), canChat, hasRole: () => false, hasAnyRole: () => true, freshToken: async () => 'jwt' },
         },
       ],
     });

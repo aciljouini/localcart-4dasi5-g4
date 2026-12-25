@@ -104,7 +104,7 @@ import { ProductService } from '../services/product.service';
             <button type="button" class="btn btn-primary w-full" (click)="auth.login('/catalog/' + p.id)">Se connecter pour acheter</button>
           }
 
-          @if (auth.hasAnyRole(['SELLER', 'ADMIN'])) {
+          @if (auth.hasRole('SELLER')) {
             <form class="flex items-start gap-3" (submit)="checkStock($event)">
               <app-field class="w-28" label="Quantité" [control]="stockQuantity"><input class="input" type="number" min="1" [formControl]="stockQuantity" /></app-field>
               <button type="submit" class="btn btn-secondary mt-6" [disabled]="action.busy()">Vérifier le stock</button>

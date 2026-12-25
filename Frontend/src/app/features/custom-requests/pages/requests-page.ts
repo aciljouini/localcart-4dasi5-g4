@@ -126,7 +126,8 @@ export class RequestsPage {
     ...(this.auth.hasRole('SELLER') ? [{ value: 'quotes' as Tab, label: 'Mes devis' }] : []),
   ];
 
-  protected readonly tab = signal<Tab>(this.tabs[0].value);
+  /** Un ADMIN arrive sur toutes les demandes, même s'il est aussi acheteur. */
+  protected readonly tab = signal<Tab>(this.auth.hasRole('ADMIN') ? 'all' : this.tabs[0].value);
   protected readonly creating = signal(false);
   protected readonly pendingOnly = signal(false);
   private readonly status = signal<RequestStatus | null>(null);

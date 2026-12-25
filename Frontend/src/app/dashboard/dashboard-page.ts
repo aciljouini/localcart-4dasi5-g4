@@ -39,7 +39,7 @@ const LOW_STOCK = 5;
         <app-kpi-card label="Mes commandes" icon="orders" link="/orders" [loader]="orders" [value]="orders.data()?.length ?? 0" [note]="toPay() ? toPay() + ' à payer' : ''" />
       }
       @if (isSeller) {
-        <app-kpi-card label="Mes produits" icon="box" link="/catalog/manage" [loader]="ownProducts" [value]="ownProducts.data()?.length ?? 0" note="en vente" />
+        <app-kpi-card [label]="isAdmin ? 'Produits de la plateforme' : 'Mes produits'" icon="box" link="/catalog/manage" [loader]="managedProducts" [value]="managedProducts.data()?.length ?? 0" note="en vente" />
       } @else {
         <app-kpi-card label="Produits au catalogue" icon="store" link="/catalog" [loader]="catalog" [value]="catalog.data()?.page?.totalElements ?? 0" />
       }
@@ -77,7 +77,7 @@ const LOW_STOCK = 5;
             <h2 class="card-title">Stocks à surveiller</h2>
             <a class="link text-sm" routerLink="/catalog/manage">Gérer</a>
           </div>
-          <app-state [loader]="ownProducts" [empty]="ownProducts.data() && !lowStock().length ? 'Aucun produit en stock faible.' : ''" icon="box" (retry)="loadOwnProducts()" />
+          <app-state [loader]="managedProducts" [empty]="managedProducts.data() && !lowStock().length ? 'Aucun produit en stock faible.' : ''" icon="box" (retry)="loadManagedProducts()" />
           <ul class="divide-y divide-slate-100">
             @for (product of lowStock(); track product.id) {
               <li class="flex items-center justify-between gap-4 px-5 py-3 text-sm">
@@ -146,7 +146,8 @@ export class DashboardPage {
   protected readonly feed = new Loader<FeedPage>();
   protected readonly followers = new Loader<Follower[]>();
   protected readonly orders = new Loader<Order[]>();
-  protected readonly ownProducts = new Loader<Product[]>();
+  /** Ses produits pour un SELLER, tous pour un ADMIN (comme /catalog/manage). */
+  protected readonly managedProducts = new Loader<Product[]>();
   protected readonly catalog = new Loader<ProductPage>();
   protected readonly reported = new Loader<Review[]>();
   protected readonly reviews = new Loader<Review[]>();
@@ -166,7 +167,7 @@ export class DashboardPage {
     () => this.orders.data()?.filter((o) => o.status === 'PENDING_PAYMENT').length ?? 0,
   );
   protected readonly lowStock = computed(() =>
-    (this.ownProducts.data() ?? [])
+    (this.managedProducts.data() ?? [])
       .filter((p) => p.stock <= LOW_STOCK)
       .sort((a, b) => a.stock - b.stock)
       .slice(0, 5),
@@ -180,7 +181,7 @@ export class DashboardPage {
       this.loadOrders();
     }
     if (this.isSeller) {
-      this.loadOwnProducts();
+      this.loadManagedProducts();
     } else {
       this.catalog.run(this.productService.list({ page: 0, size: 1 }));
     }
@@ -201,9 +202,11 @@ export class DashboardPage {
     this.orders.run(this.orderService.listMine());
   }
 
-  protected loadOwnProducts(): void {
-    this.ownProducts.run(this.productService.listAll(), (all) =>
-      this.ownProducts.data.set(all.filter((p) => p.sellerId === this.auth.userId())),
-    );
+  protected loadManagedProducts(): void {
+    this.managedProducts.run(this.productService.listAll(), (all) => {
+      if (!this.isAdmin) {
+        this.managedProducts.data.set(all.filter((p) => p.sellerId === this.auth.userId()));
+      }
+    });
   }
 }

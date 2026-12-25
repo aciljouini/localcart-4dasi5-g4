@@ -3,6 +3,7 @@ package tn.esprit.userservice.client;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
@@ -20,9 +21,9 @@ import tn.esprit.userservice.config.KeycloakProperties;
 import tn.esprit.userservice.exception.ServiceUnavailableException;
 
 /**
- * Synchronous Keycloak admin client performing the single external call of this
- * service: a user-existence check executed before creating a follow
- * (Requirements 12.1-12.5, 17.7).
+ * Synchronous Keycloak admin client: a user-existence check executed before
+ * creating a follow (Requirements 12.1-12.5, 17.7) and the lookup of a user's
+ * display names ({@link #findUser(String)}).
  *
  * <ul>
  *   <li>{@code keycloak.enabled=false} short-circuits {@link #userExists(String)}
@@ -52,8 +53,7 @@ public class KeycloakClient {
     private volatile CachedToken token;
 
     /**
-     * Reports whether the given Keycloak user id exists. The only I/O method of
-     * this client; invoked exclusively from {@code FollowService.follow(...)}.
+     * Reports whether the given Keycloak user id exists; invoked exclusively from {@code FollowService.follow(...)}.
      */
     public boolean userExists(String userId) {
         if (!props.enabled()) {
@@ -71,6 +71,32 @@ public class KeycloakClient {
         } catch (RestClientException e) {                   // connect/read errors, other failures
             throw new ServiceUnavailableException("Keycloak");
         }
+    }
+
+    /**
+     * Names of the given user, empty when the id is unknown or the client is disabled.
+     *
+     * @throws ServiceUnavailableException Keycloak unreachable or refusing the call
+     */
+    public Optional<KeycloakUser> findUser(String userId) {
+        if (!props.enabled()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(client().get()
+                    .uri(props.baseUrl() + "/admin/realms/{r}/users/{id}", props.realm(), userId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken())
+                    .retrieve()
+                    .body(KeycloakUser.class));
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        } catch (RestClientException e) {
+            throw new ServiceUnavailableException("Keycloak");
+        }
+    }
+
+    /** The only fields read from Keycloak's user representation. */
+    public record KeycloakUser(String username, String firstName, String lastName) {
     }
 
     /**
