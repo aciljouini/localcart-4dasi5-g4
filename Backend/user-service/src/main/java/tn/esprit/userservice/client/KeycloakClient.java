@@ -2,8 +2,13 @@ package tn.esprit.userservice.client;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
@@ -22,8 +27,8 @@ import tn.esprit.userservice.exception.ServiceUnavailableException;
 
 /**
  * Synchronous Keycloak admin client: a user-existence check executed before
- * creating a follow (Requirements 12.1-12.5, 17.7) and the lookup of a user's
- * display names ({@link #findUser(String)}).
+ * creating a follow (Requirements 12.1-12.5, 17.7), the lookup of a user's
+ * display names ({@link #findUser(String)}) and the listing of realm users.
  *
  * <ul>
  *   <li>{@code keycloak.enabled=false} short-circuits {@link #userExists(String)}
@@ -46,6 +51,10 @@ public class KeycloakClient {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration TOKEN_EXPIRY_MARGIN = Duration.ofSeconds(30);
     private static final String TOKEN_GRANT_TYPE = "client_credentials";
+
+    private static final int USERS_PAGE_SIZE = 100;
+    /** Safety cap: callers need one more request per user to read the roles. */
+    private static final int MAX_USERS = 1000;
 
     private final KeycloakProperties props;
 
@@ -93,6 +102,68 @@ public class KeycloakClient {
         } catch (RestClientException e) {
             throw new ServiceUnavailableException("Keycloak");
         }
+    }
+
+    /**
+     * Users of the realm (at most {@value #MAX_USERS}), without their roles; empty when the client is disabled.
+     *
+     * @throws ServiceUnavailableException Keycloak unreachable or refusing the call
+     */
+    public List<RealmUser> listUsers() {
+        List<RealmUser> users = new ArrayList<>();
+        if (!props.enabled()) {
+            return users;
+        }
+        try {
+            List<RealmUser> page;
+            do {
+                page = client().get()
+                        .uri(props.baseUrl() + "/admin/realms/{r}/users?first={first}&max={max}&briefRepresentation=true",
+                                props.realm(), users.size(), USERS_PAGE_SIZE)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken())
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<List<RealmUser>>() { });
+                if (page != null) {
+                    users.addAll(page);
+                }
+            } while (page != null && page.size() == USERS_PAGE_SIZE && users.size() < MAX_USERS);
+            return users;
+        } catch (RestClientException e) {
+            throw new ServiceUnavailableException("Keycloak");
+        }
+    }
+
+    /**
+     * Effective realm roles of a user, in upper case like the Gateway does; empty for an unknown id.
+     * {@code /roles/{role}/users} would need fewer calls but requires view-realm,
+     * while this client is only granted view-users.
+     *
+     * @throws ServiceUnavailableException Keycloak unreachable or refusing the call
+     */
+    public Set<String> realmRoles(String userId) {
+        if (!props.enabled()) {
+            return Set.of();
+        }
+        try {
+            List<RealmRole> roles = client().get()
+                    .uri(props.baseUrl() + "/admin/realms/{r}/users/{id}/role-mappings/realm/composite", props.realm(), userId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken())
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<RealmRole>>() { });
+            return roles == null ? Set.of()
+                    : roles.stream().map(role -> role.name().toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
+        } catch (HttpClientErrorException.NotFound e) {
+            return Set.of();
+        } catch (RestClientException e) {
+            throw new ServiceUnavailableException("Keycloak");
+        }
+    }
+
+    /** The only fields read when listing the realm users. */
+    public record RealmUser(String id, String username, String firstName, String lastName, Boolean enabled) {
+    }
+
+    private record RealmRole(String name) {
     }
 
     /** The only fields read from Keycloak's user representation. */

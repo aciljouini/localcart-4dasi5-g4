@@ -11,12 +11,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.userservice.config.CurrentUserId;
+import tn.esprit.userservice.dto.UserSuggestionResponse;
 import tn.esprit.userservice.dto.UserSummaryResponse;
+import tn.esprit.userservice.service.UserSuggestionService;
 import tn.esprit.userservice.service.UserSummaryService;
 
 import java.util.List;
 
-/** Display names of Keycloak users, for screens that only hold user ids. */
+/** Keycloak users: display names for screens that only hold ids, and follow suggestions. */
 @Tag(name = "Users")
 @RestController
 @RequestMapping("/api/users")
@@ -24,6 +26,7 @@ import java.util.List;
 public class UserController {
 
     private final UserSummaryService userSummaryService;
+    private final UserSuggestionService userSuggestionService;
 
     @Operation(summary = "Resolve user ids to names (cached a few minutes)",
             parameters = {@Parameter(ref = "XUserId")})
@@ -36,5 +39,18 @@ public class UserController {
             @RequestParam List<String> ids,
             @Parameter(hidden = true) @CurrentUserId String currentUserId) {
         return userSummaryService.summaries(ids);
+    }
+
+    @Operation(summary = "Suggest buyers and sellers the current user does not follow yet, most followed first",
+            parameters = {@Parameter(ref = "XUserId")})
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "At most limit users (1 to 20); empty when Keycloak is unavailable"),
+            @ApiResponse(responseCode = "400", description = "Invalid limit type or missing X-User-Id header")
+    })
+    @GetMapping("/suggestions")
+    public List<UserSuggestionResponse> suggestions(
+            @RequestParam(defaultValue = "5") int limit,
+            @Parameter(hidden = true) @CurrentUserId String currentUserId) {
+        return userSuggestionService.suggestions(currentUserId, limit);
     }
 }

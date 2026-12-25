@@ -62,9 +62,11 @@ class SecurityConfigTests {
     }
 
     @Test
-    void userSummaryIsRoutedToUserServiceForAnyAuthenticatedUser() {
+    void userEndpointsAreRoutedForAnyAuthenticatedUser() {
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), call(HttpMethod.GET, "/api/users/summary?ids=u1", "BUYER"));
         client.get().uri("/api/users/summary?ids=u1").exchange().expectStatus().isUnauthorized();
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), call(HttpMethod.GET, "/api/users/suggestions?limit=5", "BUYER"));
+        client.get().uri("/api/users/suggestions").exchange().expectStatus().isUnauthorized();
     }
 
     private int call(HttpMethod method, String uri, String role) {

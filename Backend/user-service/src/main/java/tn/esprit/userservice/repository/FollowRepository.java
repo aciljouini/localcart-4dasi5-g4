@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tn.esprit.userservice.entity.Follow;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface FollowRepository extends JpaRepository<Follow, Long> {
@@ -21,4 +22,14 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 
     @Query("select f.followedId from Follow f where f.followerId = :followerId")
     List<String> findFollowedIds(@Param("followerId") String followerId);
+
+    /** Users without any follower are absent from the result. */
+    @Query("select f.followedId as userId, count(f) as followers from Follow f where f.followedId in :userIds group by f.followedId")
+    List<FollowerCount> countFollowers(@Param("userIds") Collection<String> userIds);
+
+    interface FollowerCount {
+        String getUserId();
+
+        long getFollowers();
+    }
 }

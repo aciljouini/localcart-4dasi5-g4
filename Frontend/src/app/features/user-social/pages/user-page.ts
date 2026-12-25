@@ -8,7 +8,7 @@ import { State } from '../../../shared/ui/state';
 import { UserLink } from '../../../shared/ui/user-link';
 import { Action, Loader } from '../../../shared/util/async-state';
 import { Follower } from '../models/follow.model';
-import { FollowService } from '../services/follow.service';
+import { FOLLOW_ERRORS, FollowService } from '../services/follow.service';
 
 const STEP = 20;
 
@@ -66,10 +66,7 @@ export class UserPage {
   protected readonly action = new Action();
   protected readonly isMe = computed(() => this.id() === this.auth.userId());
   protected readonly visible = computed(() => (this.followers.data() ?? []).slice(0, this.shown()));
-  /** Aucun endpoint « est-ce que je suis X ? » : on se cherche dans la liste des abonnés. */
-  protected readonly following = computed(
-    () => this.followers.data()?.some((f) => f.userId === this.auth.userId()) ?? false,
-  );
+  protected readonly following = computed(() => this.service.isFollowing(this.id()));
 
   constructor() {
     effect(() => {
@@ -83,17 +80,17 @@ export class UserPage {
   }
 
   protected load(): void {
-    this.followers.run(this.service.allFollowers(this.id()));
+    const id = this.id();
+    // Aucun endpoint « est-ce que je suis X ? » : on se cherche dans la liste des abonnés.
+    this.followers.run(this.service.allFollowers(id), (list) =>
+      this.service.sync(id, list.some((f) => f.userId === this.auth.userId())),
+    );
   }
 
   protected follow(): void {
     this.action.run(this.service.follow(this.id()), {
       success: 'Vous suivez cet utilisateur.',
-      errors: {
-        404: "Cet utilisateur n'existe pas.",
-        409: 'Vous suivez déjà cet utilisateur.',
-        503: 'Keycloak est indisponible : impossible de vérifier cet utilisateur pour le moment.',
-      },
+      errors: FOLLOW_ERRORS,
       done: () => this.load(),
       failed: () => this.load(),
     });
