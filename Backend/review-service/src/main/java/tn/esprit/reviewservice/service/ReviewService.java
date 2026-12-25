@@ -113,8 +113,7 @@ public class ReviewService {
     /** Réservé à l'auteur de l'avis ou à un ADMIN. */
     public void delete(String id, String userId, String userRoles) {
         Review r = find(id);
-        boolean admin = userRoles != null && List.of(userRoles.split(",")).contains("ROLE_ADMIN");
-        if (!admin && !r.getCustomerId().equals(userId)) {
+        if (!hasRole(userRoles, "ROLE_ADMIN") && !r.getCustomerId().equals(userId)) {
             throw new ForbiddenException("Only the author can delete this review");
         }
         replyRepository.deleteByReviewId(r.getId());
@@ -161,10 +160,15 @@ public class ReviewService {
 
     // ---------- Signalement ----------
 
-    public Report report(String reviewId, String reporterId, ReportRequest req) {
+    /** Personne ne signale son propre avis ; un SELLER (non ADMIN) ne signale que les avis sur ses produits. */
+    public Report report(String reviewId, String reporterId, String userRoles, ReportRequest req) {
         Review r = find(reviewId);
         if (r.getCustomerId().equals(reporterId)) {
-            throw new BadRequestException("You cannot report your own review");
+            throw new ForbiddenException("You cannot report your own review");
+        }
+        if (hasRole(userRoles, "ROLE_SELLER") && !hasRole(userRoles, "ROLE_ADMIN")
+                && !reporterId.equals(r.getSellerId())) {
+            throw new ForbiddenException("A seller can only report reviews about their own products");
         }
         if (reportRepository.existsByReviewIdAndReporterId(reviewId, reporterId)) {
             throw new ConflictException("You have already reported this review");
@@ -201,6 +205,11 @@ public class ReviewService {
     }
 
     // ---------- utilitaires ----------
+
+    /** userRoles : header X-User-Roles de la Gateway, rôles séparés par des virgules (null si absent). */
+    private static boolean hasRole(String userRoles, String role) {
+        return userRoles != null && List.of(userRoles.split(",")).contains(role);
+    }
 
     private Review find(String id) {
         return reviewRepository.findById(id)

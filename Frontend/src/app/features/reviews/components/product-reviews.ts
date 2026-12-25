@@ -88,7 +88,7 @@ import { ReviewForm } from './review-form';
                   <div class="mt-3 flex flex-wrap gap-1">
                     @if (isAuthor(review)) {
                       <button type="button" class="btn btn-ghost btn-sm" (click)="editingId.set(review.id)"><app-icon name="edit" [size]="14" /> Modifier</button>
-                    } @else {
+                    } @else if (canReport(review)) {
                       <button type="button" class="btn btn-ghost btn-sm" [disabled]="action.busy()" (click)="report(review)"><app-icon name="flag" [size]="14" /> Signaler</button>
                     }
                     @if (canReply(review)) {
@@ -146,6 +146,12 @@ export class ProductReviews {
 
   protected isAuthor(review: Review): boolean {
     return review.customerId === this.auth.userId();
+  }
+
+  /** Un vendeur ne signale que les avis sur ses propres produits ; personne ne signale son propre avis. */
+  protected canReport(review: Review): boolean {
+    const limitedToOwnProducts = this.auth.hasRole('SELLER') && !this.auth.hasRole('ADMIN');
+    return !this.isAuthor(review) && (!limitedToOwnProducts || review.sellerId === this.auth.userId());
   }
 
   protected canReply(review: Review): boolean {

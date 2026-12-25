@@ -95,7 +95,7 @@ import { ProductService } from '../services/product.service';
                 <app-icon name="cart" [size]="16" /> Ajouter au panier
               </button>
             </form>
-            @if (p.sellerId !== auth.userId()) {
+            @if (auth.canChat() && p.sellerId !== auth.userId()) {
               <button type="button" class="btn btn-secondary w-full" [disabled]="action.busy()" (click)="contactSeller(p)">
                 <app-icon name="chat" [size]="16" /> Contacter le vendeur
               </button>

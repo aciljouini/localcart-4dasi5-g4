@@ -62,8 +62,9 @@ public class ReviewController {
     @PostMapping("/{id}/report")
     @ResponseStatus(HttpStatus.CREATED)
     public Report report(@RequestHeader("X-User-Id") String userId,
+                         @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
                          @PathVariable String id, @Valid @RequestBody ReportRequest req) {
-        return service.report(id, userId, req);
+        return service.report(id, userId, userRoles, req);
     }
 
     @GetMapping("/{id}/reports")

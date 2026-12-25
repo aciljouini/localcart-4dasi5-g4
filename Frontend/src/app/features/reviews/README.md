@@ -6,7 +6,7 @@ Responsable : **Issra**. Backend : `review-service`.
 
 - `/reviews` (connecté), « Avis & Notes » : choix d'un produit (ou saisie de son identifiant si le catalogue ne répond pas), puis `<app-product-reviews>`
 - `/reviews/moderation` (ADMIN) : avis par statut, signalements, publier / masquer / supprimer
-- `<app-product-reviews>`, affiché dans `/reviews` et `/catalog/:id` : note moyenne et répartition, liste, dépôt et modification (BUYER), réponse (vendeur du produit), signalement, suppression (auteur, ADMIN)
+- `<app-product-reviews>`, affiché dans `/reviews` et `/catalog/:id` : note moyenne et répartition, liste, dépôt et modification (BUYER), réponse (vendeur du produit), signalement (un SELLER : seulement les avis sur ses produits), suppression (auteur, ADMIN)
 
 ## Endpoints
 

@@ -4,13 +4,13 @@ Responsable : **commun à l'équipe**. Backend : `Backend/chat-service` (Python,
 
 ## Écrans
 
-- `/chat` : mes conversations à gauche ; à droite, les messages de celle indiquée par `?conversation=<id>`
+- `/chat` (BUYER, SELLER ; un ADMIN est redirigé vers `/dashboard`) : mes conversations à gauche ; à droite, les messages de celle indiquée par `?conversation=<id>`
 - Fiche produit (`/catalog/:id`) : bouton « Contacter le vendeur » pour un `BUYER`
 - Barre latérale : total des messages non lus sur l'entrée « Chat »
 
 ## Fichiers
 
-- `services/chat.service.ts` : appels REST et connexion WebSocket unique, ouverte tant que l'utilisateur est connecté
+- `services/chat.service.ts` : appels REST et connexion WebSocket unique, ouverte tant qu'un acheteur ou un vendeur est connecté (jamais pour un ADMIN)
 - `pages/chat-page.ts`, `components/message-bubble.ts` : écran et bulle de message
 - `models/chat.model.ts` : types, fusion des messages, ordre des statuts
 

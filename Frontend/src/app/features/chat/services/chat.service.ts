@@ -19,7 +19,7 @@ interface PendingSend {
 
 /**
  * chat-service : API REST /api/conversations et WebSocket /ws/chat.
- * Une seule connexion pour toute l'application, ouverte tant que l'utilisateur est connecté :
+ * Une seule connexion pour toute l'application, ouverte tant qu'un acheteur ou un vendeur est connecté (jamais pour un ADMIN) :
  * le compteur de non-lus de la barre latérale reste à jour sur toutes les pages.
  */
 @Injectable({ providedIn: 'root' })
@@ -48,7 +48,7 @@ export class ChatService {
 
   constructor() {
     effect(() => {
-      const userId = this.auth.userId();
+      const userId = this.auth.canChat() ? this.auth.userId() : '';
       untracked(() => {
         this.stop();
         if (userId) {

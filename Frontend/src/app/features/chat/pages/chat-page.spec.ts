@@ -55,6 +55,7 @@ describe('Chat', () => {
   let page: ComponentFixture<ChatPage>;
   let sidebar: ComponentFixture<Sidebar>;
   let backend: HttpTestingController;
+  const canChat = signal(true);
 
   const text = (f: ComponentFixture<unknown>) => (f.nativeElement as HTMLElement).textContent!;
   const refresh = async () => {
@@ -72,6 +73,7 @@ describe('Chat', () => {
     vi.useFakeTimers();
     vi.stubGlobal('WebSocket', FakeSocket);
     FakeSocket.all = [];
+    canChat.set(true);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -79,7 +81,7 @@ describe('Chat', () => {
         provideHttpClientTesting(),
         {
           provide: AuthService,
-          useValue: { userId: signal('me'), isLoggedIn: signal(true), hasAnyRole: () => true, freshToken: async () => 'jwt' },
+          useValue: { userId: signal('me'), isLoggedIn: signal(true), canChat, hasAnyRole: () => true, freshToken: async () => 'jwt' },
         },
       ],
     });
@@ -115,6 +117,17 @@ describe('Chat', () => {
 
   it('se connecte à la Gateway avec le token courant', () => {
     expect(FakeSocket.last.url).toBe('ws://localhost:8090/ws/chat?access_token=jwt');
+  });
+
+  it('sans accès au chat (ADMIN) : ferme la connexion, ne se reconnecte pas et masque l’entrée du menu', async () => {
+    expect(sidebar.nativeElement.querySelector('a[href="/chat"]')).not.toBeNull();
+    canChat.set(false);
+    await refresh();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSocket.all.length).toBe(1);
+    expect(FakeSocket.last.close).toHaveBeenCalled();
+    backend.expectNone(URL);
+    expect(sidebar.nativeElement.querySelector('a[href="/chat"]')).toBeNull();
   });
 
   it('compte les non-lus dans la liste et la barre latérale, puis les remet à zéro à l’ouverture', async () => {

@@ -35,7 +35,7 @@ import { NAV } from './nav';
                   (click)="navigated.emit()"
                 >
                   <app-icon [name]="item.icon" /> <span [class.sr-only]="collapsed()">{{ item.label }}</span>
-                  @if (item.unreadChat && chat.unreadTotal(); as unread) {
+                  @if (item.chat && chat.unreadTotal(); as unread) {
                     <span class="badge bg-accent-700 px-2 text-white" [class]="collapsed() ? 'absolute top-0 right-0' : 'ml-auto'">
                       {{ unread > 99 ? '99+' : unread }}<span class="sr-only"> messages non lus</span>
                     </span>
@@ -66,7 +66,7 @@ export class Sidebar {
           item.public ||
           (item.guestOnly
             ? !this.auth.isLoggedIn()
-            : this.auth.isLoggedIn() && (!item.roles || this.auth.hasAnyRole(item.roles))),
+            : this.auth.isLoggedIn() && (!item.roles || this.auth.hasAnyRole(item.roles)) && (!item.chat || this.auth.canChat())),
       ),
     })).filter((group) => group.items.length > 0),
   );

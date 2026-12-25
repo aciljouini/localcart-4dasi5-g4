@@ -23,6 +23,8 @@ export class AuthService {
     const granted = (this.claims()?.realm_access?.roles ?? []).map((r) => r.toUpperCase());
     return ROLES.filter((r) => granted.includes(r));
   });
+  /** Le chat relie acheteurs et vendeurs : un ADMIN n'y a pas accès, même s'il a un autre rôle. */
+  readonly canChat = computed(() => this.hasAnyRole(['BUYER', 'SELLER']) && !this.hasRole('ADMIN'));
 
   /** Appelé par provideAppInitializer, avant le premier rendu. */
   async init(): Promise<void> {
