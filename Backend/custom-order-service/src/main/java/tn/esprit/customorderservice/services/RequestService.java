@@ -145,7 +145,7 @@ public class RequestService {
     public RequestDTO getRequestById(Long requestId, String userId, String userRoles) {
         log.info("Fetching request with ID: {}", requestId);
 
-        Request request = requestRepository.findByIdWithAttachmentsAndQuotes(requestId)
+        Request request = requestRepository.findByIdWithAttachments(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request not found with ID: " + requestId));
 
         if (!canSeeAllRequests(userRoles) && !request.getCustomerId().equals(userId)) {

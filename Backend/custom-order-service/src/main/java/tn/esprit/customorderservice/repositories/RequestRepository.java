@@ -55,14 +55,10 @@ public interface RequestRepository extends JpaRepository<Request, Long> {
     List<Request> findAvailableRequests();
     
     /**
-     * Trouver une demande avec ses devis et pièces jointes
+     * Trouver une demande avec ses pièces jointes.
+     * Les devis restent en LAZY : Hibernate refuse de faire un JOIN FETCH de deux List
+     * dans la même requête (MultipleBagFetchException).
      */
-    @Query("SELECT r FROM Request r LEFT JOIN FETCH r.quotes LEFT JOIN FETCH r.attachments WHERE r.id = :id")
-    Optional<Request> findByIdWithDetails(@Param("id") Long id);
-    
-    /**
-     * Trouver une demande avec ses pièces jointes et devis (alias)
-     */
-    @Query("SELECT r FROM Request r LEFT JOIN FETCH r.quotes LEFT JOIN FETCH r.attachments WHERE r.id = :id")
-    Optional<Request> findByIdWithAttachmentsAndQuotes(@Param("id") Long id);
+    @Query("SELECT r FROM Request r LEFT JOIN FETCH r.attachments WHERE r.id = :id")
+    Optional<Request> findByIdWithAttachments(@Param("id") Long id);
 }
